@@ -194,27 +194,45 @@ DynamoDBDocumentClient.from(new DynamoDBClient({region:'us-east-1',endpoint:proc
 
 ## 📸 Evidências de funcionamento
 
-> Capturas de tela da execução. Salve as imagens em `docs/prints/` com os nomes abaixo.
+Capturas da execução com `docker compose up`, todas em [`docs/prints/`](docs/prints/). E-mails e o token de download foram desfocados.
 
-| # | O que mostrar | Como obter | Arquivo |
-|---|---|---|---|
-| 1 | Todos os serviços de pé e saudáveis | `docker compose ps` | `docs/prints/01-compose-ps.png` |
-| 2 | Status de cada serviço na API | `curl -s localhost:8080/health` | `docs/prints/02-health.png` |
-| 3 | Loja funcionando | http://localhost:8080 | `docs/prints/03-loja.png` |
-| 4 | Tabelas e linhas no PostgreSQL | Beekeeper/psql: `select * from orders;` | `docs/prints/04-postgres.png` |
-| 5 | Filas, exchange fanout e DLQs | http://localhost:15672 → *Queues* | `docs/prints/05-rabbitmq.png` |
-| 6 | Objetos no bucket (`banners/` e `tickets/`) | http://localhost:9001 → *Object Browser* | `docs/prints/06-minio.png` |
-| 7 | Auditoria vinda do DynamoDB | Painel admin → *Auditoria* | `docs/prints/07-auditoria.png` |
-| 8 | PDF do ingresso após a compra | *Meus ingressos* → baixar | `docs/prints/08-ingresso-pdf.png` |
+### Infraestrutura no ar
 
-![docker compose ps](docs/prints/01-compose-ps.png)
-![health](docs/prints/02-health.png)
-![loja](docs/prints/03-loja.png)
-![postgres](docs/prints/04-postgres.png)
-![rabbitmq](docs/prints/05-rabbitmq.png)
-![minio](docs/prints/06-minio.png)
-![auditoria](docs/prints/07-auditoria.png)
-![ingresso](docs/prints/08-ingresso-pdf.png)
+| Evidência | Captura |
+|---|---|
+| Os 8 containers em execução, com `healthy` nos serviços que têm healthcheck | ![docker compose ps](docs/prints/01-compose-ps.png) |
+| `curl localhost:8080/health`: a API responde pelo nginx e informa o estado de cada serviço | ![health](docs/prints/02-health.png) |
+
+### A aplicação funcionando (nginx → API → PostgreSQL)
+
+| Evidência | Captura |
+|---|---|
+| Vitrine de jogos servida pelo container do nginx (`localhost:8080`) | ![vitrine](docs/prints/03-vitrine.png) |
+| Cadastro do torcedor (o usuário é gravado no PostgreSQL) | ![cadastro](docs/prints/05-cadastro.png) |
+| Mapa do estádio: cada setor com preço e estoque próprios | ![escolha do setor](docs/prints/06-escolha-setor.png) |
+| Revisão do pedido: ingressos reservados por 10 minutos | ![revisão](docs/prints/07-revisao-reserva.png) |
+| Compra confirmada: a API grava o pedido e publica `PEDIDO_CONFIRMADO` no RabbitMQ | ![compra confirmada](docs/prints/08-compra-confirmada.png) |
+| Ingresso em PDF com QR code, gerado pelo worker e guardado no MinIO | ![ingresso em PDF](docs/prints/09-ingresso-pdf.png) |
+| Estoque por setor: o Camarote mostra "Últimos 3" | ![camarote](docs/prints/10-camarote-estoque.png) |
+| Segunda compra confirmada, com o e-mail gravado na caixa de saída | ![segunda compra](docs/prints/11-compra-camarote-confirmada.png) |
+
+### Os serviços exigidos pela atividade
+
+| Serviço | Evidência | Captura |
+|---|---|---|
+| **PostgreSQL** | Beekeeper Studio conectado ao container, com um `JOIN` entre `orders` e `events` | ![postgres](docs/prints/04-postgres-beekeeper.png) |
+| **RabbitMQ** | Painel de gestão: 6 filas e 3 consumidores | ![rabbitmq](docs/prints/12-rabbitmq.png) |
+| **MinIO** | Bucket `stadium-files` com `banners/` (público) e `tickets/` (privado) | ![bucket](docs/prints/13-minio-bucket.png) |
+| **MinIO** | Um PDF por pedido em `tickets/` | ![tickets](docs/prints/14-minio-tickets.png) |
+| **MinIO** | Miniatura gerada pelo worker em `banners/processed/` | ![banner](docs/prints/15-minio-banner.png) |
+| **DynamoDB** | Aba *Auditoria* do painel admin: `READ`, `CREATE`, `ORDER`, `TICKET_PDF_GENERATED`, `EMAIL_SENT` | ![auditoria](docs/prints/18-admin-auditoria.png) |
+
+### Painel administrativo
+
+| Evidência | Captura |
+|---|---|
+| CRUD de jogos: o status `completed` mostra que o worker já processou cada banner | ![jogos](docs/prints/16-admin-jogos.png) |
+| Pedidos lidos do PostgreSQL | ![pedidos](docs/prints/17-admin-pedidos.png) |
 
 ---
 
