@@ -57,7 +57,7 @@
 
       <!-- Pedidos -->
       <section id="tab-orders" class="hidden">
-        <div class="toolbar"><h2>Pedidos (PostgreSQL)</h2><button class="btn btn-ghost btn-sm" id="refresh-orders">Atualizar</button></div>
+        <div class="toolbar"><h2>Pedidos</h2><button class="btn btn-ghost btn-sm" id="refresh-orders">Atualizar</button></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Pedido</th><th>Jogo</th><th>Cliente</th><th>E-mail</th><th>Qtd</th><th>Total</th><th>Data</th></tr></thead>
@@ -68,7 +68,7 @@
 
       <!-- Auditoria -->
       <section id="tab-audit" class="hidden">
-        <div class="toolbar"><h2>Auditoria das ações (DynamoDB)</h2><button class="btn btn-ghost btn-sm" id="refresh-audit">Atualizar</button></div>
+        <div class="toolbar"><h2>Auditoria das ações</h2><button class="btn btn-ghost btn-sm" id="refresh-audit">Atualizar</button></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Horário</th><th>Ação</th><th>Recurso</th><th>Dados</th></tr></thead>
@@ -79,14 +79,14 @@
 
       <!-- Infra -->
       <section id="tab-infra" class="hidden">
-        <div class="toolbar"><h2>Serviços (containers)</h2><button class="btn btn-ghost btn-sm" id="refresh-health">Atualizar</button></div>
+        <div class="toolbar"><h2>Estado dos serviços</h2><button class="btn btn-ghost btn-sm" id="refresh-health">Atualizar</button></div>
         <div class="aws-grid" id="aws-grid"></div>
 
         <div class="toolbar"><h2>Teste de carga</h2></div>
         <div class="stress-grid" style="grid-template-columns:1fr">
           <div class="panel">
             <h3 style="margin-top:0">Gerar carga de CPU</h3>
-            <p class="sub" style="margin-bottom:14px">Envia requisições à rota <code>/stress</code> (pelo nginx), ocupando as vCPUs do container do backend. <b>Mantenha esta aba aberta</b> durante o teste.</p>
+            <p class="sub" style="margin-bottom:14px">Dispara requisições pesadas no servidor para ver como ele responde sob carga. <b>Mantenha esta aba aberta</b> durante o teste.</p>
             <div class="grid-2">
               <div class="field"><label for="stress-conc">Intensidade (requisições simultâneas)</label><input id="stress-conc" type="number" min="1" max="12" value="6" /></div>
               <div class="field"><label for="stress-mins">Duração (minutos)</label><input id="stress-mins" type="number" min="1" max="30" value="8" /></div>
@@ -99,16 +99,11 @@
               <div class="stat"><b id="st-elapsed">0:00</b><span>tempo</span></div>
               <div class="stat"><b id="st-done">0</b><span>requisições OK</span></div>
               <div class="stat"><b id="st-err">0</b><span>erros</span></div>
-              <div class="stat"><b id="st-hosts">0</b><span>containers respondendo</span></div>
+              <div class="stat"><b id="st-hosts">0</b><span>servidores respondendo</span></div>
             </div>
-            <h4 class="mini-title">Containers que responderam</h4>
+            <h4 class="mini-title">Servidores que responderam</h4>
             <ul class="host-list" id="host-list"><li><span>—</span><span>aguardando</span></li></ul>
           </div>
-        </div>
-        <div class="tool-links">
-          <a class="tool-link" href="https://github.com/kl3berCosta/LojaArenaCastelao/blob/main/loadtest/README.md" target="_blank" rel="noopener">
-            <span class="tl-ico">🧪</span><span><b>Teste de carga com k6</b><small>Alternativa com relatório em gráficos (instruções no repositório)</small></span>
-          </a>
         </div>
       </section>
     </main>
@@ -141,7 +136,7 @@
         <div class="field"><label for="f-category">Categoria exibida na vitrine</label><input id="f-category" placeholder="Arquibancada, Cadeira, Camarote..." /></div>
         <div class="field"><label for="f-description">Descrição</label><textarea id="f-description" rows="2"></textarea></div>
         <div class="field"><label for="f-banner">Banner do jogo (imagem)</label><input id="f-banner" type="file" accept="image/*" />
-          <small style="color:var(--muted)">O arquivo vai para o MinIO e é redimensionado em segundo plano pelo worker (RabbitMQ).</small></div>
+          <small style="color:var(--muted)">A imagem é redimensionada em segundo plano depois do envio.</small></div>
         <div id="form-error" class="alert error hidden"></div>
         <div class="actions">
           <button type="button" class="btn btn-ghost" id="cancel-dialog">Cancelar</button>

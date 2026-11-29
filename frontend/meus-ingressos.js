@@ -123,7 +123,7 @@ async function renderEmailCard() {
     const texts = {
       confirmed: '📧 Notificações por e-mail <strong>ativas</strong>: cada compra chega na sua caixa de entrada com o link do PDF.',
       none: '📧 Receba seus ingressos por e-mail a cada compra.',
-      local: '📧 Os e-mails de confirmação são gravados na caixa de saída do servidor (<code>/data/outbox</code>).'
+      local: '📧 Seus ingressos ficam sempre disponíveis aqui, em PDF com QR code.'
     };
     const action = status === 'none' ? 'Ativar e-mails' : '';
     card.innerHTML = `${texts[status] || texts.none}${action ? ` <button type="button" class="btn btn-ghost btn-sm" id="email-subscribe">${action}</button>` : ''}`;

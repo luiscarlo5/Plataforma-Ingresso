@@ -734,7 +734,7 @@ async function renderDelivery() {
     const messages = {
       confirmed: `📧 Enviamos o ingresso para <strong>${email}</strong>. Ele também fica em <a href="/meus-ingressos.html">Meus ingressos</a>.`,
       none: '📧 As notificações por e-mail não estão ativas. Ative em <a href="/meus-ingressos.html">Meus ingressos</a>.',
-      local: '📧 O e-mail de confirmação foi gravado na caixa de saída do servidor (<code>/data/outbox</code>).'
+      local: '📧 Seu ingresso está em <a href="/meus-ingressos.html">Meus ingressos</a>, pronto para baixar em PDF.'
     };
     box.innerHTML = messages[status] || messages.none;
   } catch (e) {

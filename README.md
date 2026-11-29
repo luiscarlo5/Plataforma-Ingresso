@@ -3,7 +3,7 @@
 Trabalho Prático 2 da disciplina **Desenvolvimento de Software para Nuvem (UFC)**: implantação com **Docker e Docker Compose**, trocando os serviços gerenciados da AWS (Trabalho 1) por containers.  
 **Professores:** Dr. Paulo A. L. Rego e Dr. Fernando Antonio Mota Trinta  
 
-> O Trabalho 1 (AWS + Terraform) continua documentado no [Apêndice](#apêndice-trabalho-1-aws--terraform) e na pasta `infra/`.
+> O Trabalho 1 (AWS + Terraform) foi removido deste repositório. O código dele continua no histórico do git (`git show 285a6f5:infra/main.tf`) e a migração está resumida em [Do Trabalho 1 para o Trabalho 2](#do-trabalho-1-para-o-trabalho-2).
 
 ---
 
@@ -99,19 +99,12 @@ flowchart LR
 │   ├── meus-ingressos.html / .js # Tela "Meus ingressos": pedidos do usuário logado
 │   ├── admin.html / admin.js # Painel admin: CRUD, pedidos, auditoria, status dos serviços e teste de carga
 │   ├── app.js               # Integração assíncrona da vitrine/checkout
-│   ├── styles.css           # Estilização moderna e responsiva
+│   ├── styles.css           # Estilos da loja e do painel admin
 │   ├── Dockerfile           # nginx + site estático
 │   └── default.conf.template # nginx: proxy da API e dos banners (MinIO)
-├── infra/                   # Trabalho 1 (AWS/Terraform), mantido como histórico
-│   ├── main.tf              # Provisionamento completo em Terraform (ALB, ASG, RDS, Cache, S3, DynamoDB, SNS/SQS + DLQ)
-│   ├── variables.tf         # Declaração de variáveis
-│   ├── outputs.tf           # Saídas da infraestrutura (URL do ALB, endpoints dos bancos)
-│   ├── user_data.sh.tpl     # Script de bootstrap automatizado para a EC2
-│   ├── terraform.tfvars.example # Exemplo de configuração
-│   └── README.md            # Documentação da infraestrutura e roteiro de gravação do vídeo
 ├── loadtest/
-│   ├── k6-elasticidade.js   # Teste de carga da Parte 2 (k6), com relatório HTML
-│   └── README.md            # Como rodar o k6 e o que mostrar no vídeo
+│   ├── k6-elasticidade.js   # Teste de carga com k6 (relatório HTML)
+│   └── README.md            # Como rodar o k6 contra o Compose
 ├── docker-compose.yml       # Stack completa do Trabalho 2 (8 serviços)
 ├── docker-compose.dev.yml   # Override: publica as portas dos serviços em 127.0.0.1 (dev/testes)
 ├── .env.example             # Variáveis do Compose (senhas, bucket, DynamoDB)
@@ -268,124 +261,32 @@ npm test
 ```
 *Executa 20 testes: rotas da API, healthcheck, autenticação, validações, upload só de imagens, compras concorrentes por setor (nunca vende acima do estoque), setores, reserva temporária (confirmação, cancelamento, expiração e limpeza pelo worker), PDF + e-mail via fan-out, "Meus ingressos" (cada usuário só vê os próprios), log de auditoria, processamento do Worker e fluxo do MinIO (banner público, PDF privado). Exigem PostgreSQL, RabbitMQ e MinIO reais (`DATABASE_URL`, `RABBITMQ_URL`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`) e rodam com `ADMIN_PASSWORD` vazio e sem `NODE_ENV=production` (a rota de admin fica aberta só nos testes). Não rode o worker do Compose ao mesmo tempo: ele consumiria as mensagens dos testes. Não use o banco de dados da stack em uso: os testes limpam as filas.*
 
----
+## 🔥 Teste de carga (k6)
 
-## Apêndice: Trabalho 1 (AWS + Terraform)
-
-> Esta parte documenta a primeira versão do projeto, que rodava na AWS (EC2, ALB, Auto Scaling, RDS, ElastiCache, S3, DynamoDB, SNS/SQS) e foi provisionada com Terraform em `infra/`. O código da aplicação foi migrado para containers no Trabalho 2 (acima): **RDS → PostgreSQL, S3 → MinIO, SNS/SQS → RabbitMQ**. Os trechos abaixo descrevem a arquitetura AWS original e **não valem mais para o código atual** (por exemplo, o painel de Auto Scaling e as métricas do CloudWatch foram removidos da aplicação).
-
-### 🏛️ Arquitetura na Nuvem AWS
-
-A infraestrutura foi desenhada e provisionada em conformidade com as **duas partes** solicitadas na especificação do trabalho:
-
-```mermaid
-flowchart TD
-    User["🌐 Torcedor / Cliente (Navegador)"] --> ALB["⚖️ Application Load Balancer (ALB)\nPorta 80"]
-
-    subgraph ASG ["Auto Scaling Group (EC2 t3.micro | Min: 1, Max: 3)"]
-        EC2_1["💻 Instância EC2 1\n(API Express + Worker SQS)"]
-        EC2_2["💻 Instância EC2 2\n(Escala horizontal automática)"]
-    end
-
-    ALB -->|Encaminha tráfego| EC2_1
-    ALB -.->|Distribui carga| EC2_2
-
-    CW["📈 Amazon CloudWatch\nAlarme CPU > 70% (1 min) -> +1\nAlarme CPU < 25% (1 min) -> -1"] -.->|Dispara Políticas| ASG
-
-    subgraph Services ["Serviços AWS Obrigatórios (Parte 1)"]
-        RDS[("🐘 Amazon RDS\nPostgreSQL\n(Eventos e Pedidos)")]
-        Redis[("⚡ Amazon ElastiCache\nRedis\n(Cache de Ingressos Restantes)")]
-        S3[("🪣 Amazon S3\nBucket de Banners\n(Raw e Processados)")]
-        Dynamo[("📝 Amazon DynamoDB\nAuditoria NoSQL\n(Logs de CRUD com Timestamp)")]
-        SQS["📬 Amazon SQS\nFila de Processamento Assíncrono"]
-        SNS["📢 Amazon SNS\nTópico de Notificações"]
-    end
-
-    EC2_1 --> RDS
-    EC2_1 --> Redis
-    EC2_1 --> S3
-    EC2_1 --> Dynamo
-    EC2_1 -->|Banner: publica tarefa| SNS
-    SNS -->|Assinatura| SQS
-    EC2_1 -->|Worker consome filas| SQS
-    EC2_1 -->|PEDIDO_CONFIRMADO| SNSO["📢 SNS order-events"]
-    SNSO -->|fan-out| QT["📬 SQS: PDF do ingresso"]
-    SNSO -->|fan-out| QN["📬 SQS: e-mail"]
-    QN -.->|Worker publica| SNSE["✉️ SNS e-mail do cliente"]
-    EC2_1 -.->|Métricas de vendas| CW
-```
-
----
-
-### 📋 Conformidade com os Requisitos do Trabalho
-
-| Requisito do Trabalho | Serviço AWS Utilizado | Como foi implementado |
-| :--- | :--- | :--- |
-| **1. Execução na EC2** | Amazon EC2 | Aplicação Node.js rodando em instâncias EC2 (`t3.micro`) configuradas via `systemd` e `user_data`. |
-| **2. Banco Relacional** | Amazon RDS (PostgreSQL) | Fonte única de verdade para eventos, pedidos **e usuários** (compartilhados por todas as instâncias do ASG). Compra com `UPDATE ... WHERE available >= n` transacional: nunca vende mais que o estoque. Se o RDS falhar a API retorna erro (sem fallback para arquivo local). |
-| **3. Arquivo Binário** | Amazon S3 | Armazenamento dos banners (`banners/raw/`) e thumbnails (`banners/processed/`). Só aceita imagens (JPEG/PNG/WEBP/GIF); leitura pública via bucket policy (sem ACL). O Terraform cria o bucket. |
-| **4. Cache em Memória** | Amazon ElastiCache (Redis) | Cache acelerador de alta frequência para a listagem de jogos e estoque disponível (`events:list`), invalidado a cada nova compra. |
-| **5. Auditoria NoSQL** | Amazon DynamoDB | Registro de todas as operações de CRUD (`CREATE`, `READ`, `UPDATE`, `DELETE`, `ORDER`, `RESCALE_BANNER_*`) com tipo de ação, dados manipulados e timestamp. Um índice (`by-time`) lista os registros mais recentes em ordem. |
-| **6. Desacoplamento Assíncrono** | Amazon SNS / SQS | (a) **Banner**: a API grava a imagem no S3, publica no SNS (entregue ao SQS) e responde na hora; o **Worker** redimensiona com `sharp`. (b) **Compra**: a API publica um único evento `PEDIDO_CONFIRMADO` no SNS, que faz **fan-out** para duas filas SQS independentes — uma gera o **PDF com QR code** (S3 privado) e a outra envia o **e-mail** ao cliente (SNS e-mail). Cada fila tem **DLQ**. |
-| **Parte 2: Elasticidade Horizontal** | ALB + Auto Scaling Group + CloudWatch | Balanceador de carga à frente de 1 a 3 instâncias com regras de escalabilidade por CPU (>70% escala +1, <25% escala -1 por mais de 1 minuto). **Dashboard do CloudWatch** com CPU, instâncias, requisições, filas e métricas de vendas; carga gerada com **k6** (`loadtest/`). |
-
----
-
-
-### ☁️ Como Fazer o Deploy na AWS (Terraform)
-
-Para subir a infraestrutura completa na nuvem e obter a URL do Application Load Balancer:
+Com a stack no ar, o k6 gera carga de CPU no backend (`/stress`) e confere se a vitrine continua respondendo:
 
 ```bash
-cd infra
-cp terraform.tfvars.example terraform.tfvars   # preencha db_password, admin_password e repo_url
-terraform init
-terraform plan
-terraform apply -auto-approve
+cd loadtest
+BASE_URL=http://localhost:8080 ADMIN_PASSWORD='<ADMIN_PASSWORD do .env>' k6 run k6-elasticidade.js
 ```
 
-O Terraform imprimirá a URL pública da aplicação:
-```bash
-application_url = "http://stadium-tickets-alb-XXXXX.us-east-1.elb.amazonaws.com"
-```
-
-> **AWS Academy:** o `apply` usa a `LabRole` (instance profile `LabInstanceProfile`). Se a política da conta bloquear a leitura do bucket S3 pelo Terraform, crie o bucket pelo AWS CLI e use `create_banners_bucket = false` (passo a passo em [infra/README.md](infra/README.md)). A instância leva de 2 a 8 minutos após o `apply` para responder (até lá o ALB devolve 502).
-
-### Atualizar a aplicação depois de uma mudança no código
-
-As instâncias baixam o código do GitHub ao nascer. Depois de `git push origin main`, troque a instância para ela pegar a versão nova (o `start-instance-refresh` é bloqueado no AWS Academy):
-
-```bash
-aws autoscaling terminate-instance-in-auto-scaling-group --no-should-decrement-desired-capacity \
-  --instance-id $(aws autoscaling describe-auto-scaling-groups --query 'AutoScalingGroups[0].Instances[0].InstanceId' --output text)
-```
-
-Mudanças em `infra/` (ou em variáveis como senhas) exigem `terraform apply` antes da troca.
+Detalhes, parâmetros e relatório HTML em [loadtest/README.md](loadtest/README.md).
 
 ---
 
-### 🔗 Como acessar (depois do deploy)
+## Do Trabalho 1 para o Trabalho 2
 
-Use a `application_url` do `terraform output` (sempre `http://`, sem certificado):
+O Trabalho 1 rodava na AWS (EC2 com Auto Scaling, ALB, RDS, ElastiCache, S3, DynamoDB, SNS/SQS e CloudWatch), provisionada com Terraform. No Trabalho 2 cada serviço gerenciado virou um container, exceto o NoSQL, que continua sendo o DynamoDB:
 
-| Página | Endereço | Acesso |
-| :--- | :--- | :--- |
-| Loja (vitrine, mapa de setores, checkout) | `http://<ALB>/` | Público; comprar exige cadastro/login |
-| Meus ingressos (pedidos e PDFs) | `http://<ALB>/meus-ingressos.html` | Torcedor logado |
-| Painel administrativo | `http://<ALB>/admin.html` | Senha `admin_password` do `terraform.tfvars`. **Não há link na loja**: o acesso é só pelo endereço |
-| Status dos serviços | `http://<ALB>/health` | Público (usado pelo health check do ALB) |
-| Dashboard do CloudWatch | `terraform output cloudwatch_dashboard_url` | Console da AWS (ver abaixo) |
+| Trabalho 1 (AWS) | Trabalho 2 (containers) |
+| :--- | :--- |
+| RDS PostgreSQL | `postgres` (PostgreSQL 16) |
+| ElastiCache Redis | `redis` |
+| S3 | `minio` (compatível com S3) |
+| SNS + SQS + DLQ | `rabbitmq` (exchange fanout, filas e DLQs) |
+| DynamoDB | DynamoDB Local (`dynamodb`) ou DynamoDB da AWS, via `.env` |
+| EC2 + ALB | `backend`, `worker` e `frontend` (nginx) |
+| Terraform | `docker-compose.yml` |
+| Auto Scaling e CloudWatch | removidos da aplicação |
 
-**Dashboard e console da AWS:** os links do console exigem estar logado na conta. No AWS Academy, abra o console pelo botão **AWS** do Learner Lab (com a sessão ativa) e só então abra o link do dashboard, ou navegue por *CloudWatch → Dashboards → stadium-tickets-elasticidade*.
-
-**E-mails de confirmação de compra:** o SES é bloqueado no AWS Academy, então os e-mails saem pelo **Amazon SNS**. Ao se cadastrar, o torcedor recebe um e-mail **"AWS Notification - Subscription Confirmation"** e precisa clicar em **Confirm subscription** uma única vez (veja também o spam). A partir daí, cada compra chega por e-mail com o link do PDF do ingresso. Contas antigas podem ativar em *Meus ingressos → Ativar e-mails*.
-
-**Senha do admin:** troque o valor de exemplo de `admin_password` no `terraform.tfvars` antes de publicar (ele é público no `terraform.tfvars.example`), rode `terraform apply` e troque a instância.
-
-**Ao terminar:** `terraform destroy` (e, se o bucket foi criado pelo CLI, `aws s3 rb s3://<bucket> --force`). RDS, ALB e ElastiCache são cobrados por hora.
-
-### Documentos de apoio
-
-- [loadtest/README.md](loadtest/README.md): teste de carga com k6.
-
----
+O Terraform original está no histórico do git, no commit `285a6f5` (pasta `infra/`).

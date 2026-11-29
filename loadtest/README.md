@@ -1,8 +1,8 @@
-# Teste de carga com k6 (Parte 2 — elasticidade)
+# Teste de carga com k6
 
-O script `k6-elasticidade.js` gera carga de CPU nas instâncias pelo Load Balancer até o Auto Scaling
-criar novas instâncias, e produz um **relatório HTML com gráficos** (requisições por segundo, tempo de
-resposta, usuários virtuais) para mostrar no vídeo.
+O script `k6-elasticidade.js` gera carga de CPU no backend da stack do Docker Compose e mede se a vitrine
+continua respondendo enquanto isso. Produz um **relatório HTML com gráficos** (requisições por segundo,
+tempo de resposta, usuários virtuais).
 
 ## Instalar o k6
 
@@ -20,18 +20,20 @@ Ou baixe o binário em https://github.com/grafana/k6/releases.
 
 ## Rodar
 
+Com a stack no ar (`docker compose up -d`):
+
 ```bash
 cd loadtest
-BASE_URL=http://<seu-alb>.us-east-1.elb.amazonaws.com \
-ADMIN_PASSWORD='sua-senha-de-admin' \
+BASE_URL=http://localhost:8080 \
+ADMIN_PASSWORD='valor do ADMIN_PASSWORD do .env' \
 K6_WEB_DASHBOARD=true \
 K6_WEB_DASHBOARD_EXPORT=relatorio-k6.html \
 k6 run k6-elasticidade.js
 ```
 
-- `BASE_URL`: a `application_url` do `terraform output`.
-- `ADMIN_PASSWORD`: a mesma do `terraform.tfvars` (a rota `/stress` é só do administrador).
-- `K6_WEB_DASHBOARD=true`: abre um **painel ao vivo** em http://localhost:5665 (bom para gravar).
+- `BASE_URL`: endereço do frontend (porta 8080 do nginx, que repassa a API).
+- `ADMIN_PASSWORD`: a senha de admin do `.env` (a rota `/stress` é só do administrador).
+- `K6_WEB_DASHBOARD=true`: abre um **painel ao vivo** em http://localhost:5665.
 - `K6_WEB_DASHBOARD_EXPORT`: salva o relatório final com os gráficos em `relatorio-k6.html`.
 
 Parâmetros opcionais (variáveis de ambiente):
@@ -40,19 +42,20 @@ Parâmetros opcionais (variáveis de ambiente):
 | :--- | :--- | :--- |
 | `VUS` | 12 | Usuários virtuais gerando carga de CPU |
 | `RAMP` | 1m | Tempo de subida da carga |
-| `HOLD` | 6m | Tempo com a carga máxima (dá tempo do alarme disparar e da 2ª/3ª instância subir) |
+| `HOLD` | 6m | Tempo com a carga máxima |
 | `DOWN` | 30s | Tempo de descida |
 | `STRESS_MS` | 4000 | Duração de cada requisição `/stress` (máx. 30000) |
 
-Dois cenários rodam juntos: **carga_cpu** (chama `/stress`, que ocupa todas as vCPUs da instância) e
+Dois cenários rodam juntos: **carga_cpu** (chama `/stress`, que ocupa as vCPUs do container do backend) e
 **navegacao** (3 torcedores consultando a vitrine). Os limites (*thresholds*) exigem que a vitrine
 continue respondendo durante a carga: menos de 5% de falhas e p95 abaixo de 3 s.
 
-## O que mostrar no vídeo
+> A stack tem um único container de backend. O teste mostra quanto ele aguenta, e o resultado depende da
+> máquina onde o Docker roda. Em computadores modestos os limites podem falhar, e isso é esperado.
 
-1. O painel do k6 (http://localhost:5665) com as requisições subindo.
-2. O **dashboard do CloudWatch** (`terraform output cloudwatch_dashboard_url`): a CPU passa da linha de
-   70%, o alarme vai para ALARM e o gráfico de instâncias sobe de 1 para 2 (ou 3).
-3. No painel admin (`/admin.html` → Infraestrutura → **Monitorar**): novos hostnames respondendo.
-4. Após o fim do teste: CPU abaixo de 25% e o grupo voltando a 1 instância.
-5. O `relatorio-k6.html` gerado, com os gráficos do teste completo.
+## O que acompanhar durante o teste
+
+1. O painel do k6 (http://localhost:5665) com as requisições e a latência.
+2. O consumo de CPU do container: `docker stats` (linha do `backend`).
+3. No painel admin (`/admin` → Infraestrutura): o estado dos serviços e os servidores que responderam.
+4. Ao final, o `relatorio-k6.html` com os gráficos do teste completo.

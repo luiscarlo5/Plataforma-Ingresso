@@ -264,16 +264,16 @@ async function loadHealth() {
     seeHost(h.instance?.hostname);
     const svc = h.services || {};
     const cards = [
-      ['🐘', 'PostgreSQL (dados)', svc.postgres],
-      ['⚡', 'Redis (cache)', svc.redis],
-      ['📝', 'DynamoDB (auditoria)', svc.dynamodb],
-      ['🪣', 'MinIO (arquivos)', svc.minio],
-      ['🐰', 'RabbitMQ (filas + fan-out)', svc.rabbitmq]
+      ['🐘', 'Banco de dados', svc.postgres],
+      ['⚡', 'Cache', svc.redis],
+      ['📝', 'Registro de auditoria', svc.dynamodb],
+      ['🪣', 'Armazenamento de arquivos', svc.minio],
+      ['🐰', 'Fila de mensagens', svc.rabbitmq]
     ];
     $('aws-grid').innerHTML = cards.map(([ico, name, ok, extra]) => `<div class="aws-card">
       <div class="ico">${ico}</div><h4>${esc(name)}</h4>
       <span class="badge ${ok ? 'ok' : 'off'}">${ok ? (extra || 'configurado') : 'não configurado'}</span></div>`).join('');
-  } catch (e) { toast('Falha ao consultar /health'); }
+  } catch (e) { toast('Não foi possível consultar o estado dos serviços.'); }
 }
 $('refresh-health').addEventListener('click', loadHealth);
 
