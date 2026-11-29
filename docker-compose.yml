@@ -19,6 +19,8 @@ x-backend-env: &backend-env
   DATA_DIR: /data # só o outbox de e-mails
   # O site é servido pelo container frontend (nginx), não pela API
   SERVE_FRONTEND: "false"
+  # Endereço do site usado nos links dos e-mails (download do PDF e "Meus ingressos")
+  APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080}
 
 services:
   postgres:
@@ -166,6 +168,12 @@ services:
       backend:
         condition: service_healthy
     networks: [frontend-net]
+    healthcheck:
+      # 127.0.0.1 (e não localhost): o nginx escuta só em IPv4
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     restart: unless-stopped
 
 networks:

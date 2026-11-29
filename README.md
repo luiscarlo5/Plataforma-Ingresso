@@ -126,6 +126,72 @@ Para criar um novo CRUD, crie a pasta do módulo e registre suas rotas em `src/a
 
 ---
 
+## 🗄️ Modelo de dados (PostgreSQL)
+
+O esquema fica em [backend/schema.sql](backend/schema.sql) e é aplicado pela API a cada inicialização (idempotente, com trava para várias réplicas subirem juntas).
+
+```mermaid
+erDiagram
+    events ||--o{ sectors : "tem (CASCADE)"
+    events ||--o{ reservations : "recebe (CASCADE)"
+    sectors ||--o{ reservations : "reserva lugares de (CASCADE)"
+    users ||--o{ orders : "compra (SET NULL)"
+    events ||..o{ orders : "histórico (sem FK)"
+    sectors ||..o{ orders : "histórico (sem FK)"
+
+    events {
+        varchar id PK
+        varchar team_home
+        varchar team_away
+        varchar stadium
+        timestamptz event_date
+        text banner_url
+        text thumbnail_url
+    }
+    sectors {
+        varchar id PK
+        varchar event_id FK
+        varchar code "norte, sul, central, camarote"
+        numeric price "maior que 0"
+        int capacity
+        int available "nunca negativo"
+    }
+    reservations {
+        varchar id PK
+        varchar event_id FK
+        varchar sector_id FK
+        varchar customer_email
+        int quantity
+        varchar status "active, converted, expired, cancelled"
+        timestamptz expires_at
+    }
+    orders {
+        varchar id PK
+        varchar user_id FK
+        varchar event_id "snapshot"
+        varchar event_name "snapshot"
+        varchar sector_id "snapshot"
+        varchar sector_name "snapshot"
+        numeric unit_price
+        int quantity
+        numeric total
+        varchar ticket_status "pending, queued, ready, failed"
+    }
+    users {
+        varchar id PK
+        varchar email UK
+        varchar password_hash
+    }
+```
+
+- **Estoque por setor:** a compra e a reserva baixam `sectors.available` com um `UPDATE ... WHERE available >= quantidade`, de forma atômica. Duas compras simultâneas nunca vendem o mesmo lugar, e o `CHECK (available >= 0)` é a última barreira.
+- **Reservas** vencem em 10 minutos. O worker devolve o estoque, e cada reserva é devolvida uma única vez, porque só sai do status `active` uma vez.
+- **Pedidos são histórico:** guardam o nome do jogo, do setor e o preço do momento da compra, sem chave estrangeira para `events` e `sectors`. Excluir um jogo não apaga as vendas. A ligação com o cliente (`user_id`) usa `ON DELETE SET NULL` pelo mesmo motivo.
+- `events.price` e `events.available` são os valores informados ao criar o jogo e só servem para gerar os setores. O preço "a partir de" e o estoque mostrados na loja vêm de `sectors`.
+- A **auditoria** não fica aqui. Ela vai para o DynamoDB (tabela `stadium-audit-logs`).
+
+---
+
 
 ## 🐳 Executar com Docker Compose
 

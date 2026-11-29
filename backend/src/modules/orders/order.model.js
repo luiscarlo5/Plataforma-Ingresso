@@ -10,6 +10,7 @@ function rowToOrder(row) {
     id: row.id,
     eventId: row.event_id,
     eventName: row.event_name,
+    userId: row.user_id || null,
     sectorId: row.sector_id || null,
     sectorName: row.sector_name || null,
     customerName: row.customer_name,
@@ -27,14 +28,17 @@ const newOrderId = () => `order-${crypto.randomUUID()}`;
 
 async function insertOrder(client, o) {
   await client.query(
+    // user_id via subconsulta: se o token for de uma conta que não existe mais, grava NULL em vez de violar a FK
     `INSERT INTO orders (id, event_id, event_name, sector_id, sector_name, unit_price, customer_name, customer_email,
-                         quantity, total, status, ticket_status, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'confirmed', 'pending', NOW())`,
-    [o.id, o.eventId, o.eventName, o.sectorId, o.sectorName, o.unitPrice, o.customerName, o.customerEmail, o.quantity, o.total]
+                         quantity, total, status, ticket_status, user_id, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'confirmed', 'pending',
+             (SELECT id FROM users WHERE id = $11), NOW())`,
+    [o.id, o.eventId, o.eventName, o.sectorId, o.sectorName, o.unitPrice, o.customerName, o.customerEmail, o.quantity, o.total,
+      o.userId || null]
   );
 }
 
-function buildOrder({ eventId, eventName, sector, quantity, customerName, customerEmail }) {
+function buildOrder({ eventId, eventName, sector, quantity, customerId, customerName, customerEmail }) {
   const unitPrice = Number(sector.price);
   return {
     id: newOrderId(),
@@ -43,6 +47,7 @@ function buildOrder({ eventId, eventName, sector, quantity, customerName, custom
     sectorId: sector.id,
     sectorName: sector.name,
     unitPrice,
+    userId: customerId || null,
     customerName,
     customerEmail,
     quantity,
@@ -56,7 +61,7 @@ function buildOrder({ eventId, eventName, sector, quantity, customerName, custom
 // Compra direta: baixa atômica no setor informado (ou no setor mais barato, se nenhum for informado).
 // O UPDATE condicional e a trava de linha serializam compradores simultâneos: nunca vende além do estoque.
 // Retorna { success, order } ou { success: false, notFound?, reason }.
-async function purchase({ eventId, sectorId, quantity, customerName, customerEmail }) {
+async function purchase({ eventId, sectorId, quantity, customerId, customerName, customerEmail }) {
   const pool = db.getPool();
   const client = await pool.connect();
   try {
@@ -92,6 +97,7 @@ async function purchase({ eventId, sectorId, quantity, customerName, customerEma
       eventName: `${ev.rows[0].team_home} x ${ev.rows[0].team_away}`,
       sector: updated.rows[0],
       quantity,
+      customerId,
       customerName,
       customerEmail
     });
@@ -109,7 +115,7 @@ async function purchase({ eventId, sectorId, quantity, customerName, customerEma
 
 // Confirma a reserva do checkout. Só o dono da reserva pode confirmá-la, e só dentro do prazo.
 // Retorna { success, order } ou { success: false, code: 404|409|410, reason }.
-async function purchaseReservation({ reservationId, customerName, customerEmail }) {
+async function purchaseReservation({ reservationId, customerId, customerName, customerEmail }) {
   const pool = db.getPool();
   const client = await pool.connect();
   try {
@@ -148,6 +154,7 @@ async function purchaseReservation({ reservationId, customerName, customerEmail 
       eventName: `${r.team_home} x ${r.team_away}`,
       sector: { id: r.sector_id, name: r.sector_name, price: r.unit_price },
       quantity: Number(r.quantity),
+      customerId,
       customerName,
       customerEmail
     });

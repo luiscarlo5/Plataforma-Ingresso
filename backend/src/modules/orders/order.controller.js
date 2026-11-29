@@ -37,7 +37,7 @@ async function create(req, res) {
     if (reservationId) {
       if (typeof reservationId !== 'string') return res.status(400).json({ message: 'Reserva inválida.' });
       result = await Order.purchaseReservation({
-        reservationId, customerName: req.user.name, customerEmail: req.user.email
+        reservationId, customerId: req.user.id, customerName: req.user.name, customerEmail: req.user.email
       });
       if (result.releasedEventId) {
         await invalidateCache(['events:list', `events:${result.releasedEventId}`]);
@@ -54,7 +54,7 @@ async function create(req, res) {
         return res.status(400).json({ message: `Quantidade deve ser um inteiro entre 1 e ${MAX_TICKETS_PER_ORDER}.` });
       }
       result = await Order.purchase({
-        eventId, sectorId, quantity, customerName: req.user.name, customerEmail: req.user.email
+        eventId, sectorId, quantity, customerId: req.user.id, customerName: req.user.name, customerEmail: req.user.email
       });
     }
 
