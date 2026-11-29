@@ -1,0 +1,195 @@
+# Trabalho 2 (extra): a aplicação (API, worker e frontend) no Kubernetes.
+# Os bancos e serviços de apoio vêm de UMA destas pastas (aplique só uma):
+#   k8s/banco-proprio/  -> (padrão) sobe PostgreSQL, Redis, RabbitMQ, MinIO e DynamoDB Local dentro do cluster
+#   k8s/banco-compose/  -> usa os do docker compose (mesmos dados da porta 8080); exige o compose no ar
+# Segredos NÃO ficam aqui: o Secret "app-secrets" é criado a partir do .env por k8s/criar-secret.sh (veja o README).
+# Services: só o frontend é NodePort (30080); o backend é ClusterIP (acessível só dentro do cluster).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arena
+---
+# Configuração não sensível. São PADRÕES: o Secret (criado do .env) vem depois no envFrom e
+# sobrescreve qualquer chave repetida, igual ao docker-compose.yml (ex.: DYNAMODB_ENDPOINT= vazio no .env = AWS).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: arena
+data:
+  REDIS_URL: redis://redis:6379
+  MINIO_ENDPOINT: http://minio:9000
+  DYNAMODB_TABLE_NAME: stadium-audit-logs
+  DYNAMODB_ENDPOINT: http://dynamodb:8000
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  DATA_DIR: /data
+  SERVE_FRONTEND: "false"
+  APP_PUBLIC_URL: http://localhost:30080
+---
+# ---------------- Backend (API) ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: backend, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: backend } }
+  template:
+    metadata: { labels: { app: backend } }
+    spec:
+      # Espera as dependências aceitarem conexão (o papel do depends_on do Compose), em vez de a API
+      # cair e reiniciar em CrashLoopBackOff. Usa a própria imagem do backend: nada extra para baixar.
+      initContainers:
+        - name: espera-dependencias
+          image: lojaarenacastelao-backend:latest
+          imagePullPolicy: Never
+          command: ["node", "-e"]
+          args:
+            - |
+              const net = require('node:net');
+              const alvos = 'postgres:5432 redis:6379 rabbitmq:5672 minio:9000'.split(' ');
+              const tenta = (h, p) => new Promise((ok) => {
+                const s = net.connect({ host: h, port: +p, timeout: 2000 }, () => { s.destroy(); ok(true); });
+                s.on('error', () => ok(false)); s.on('timeout', () => { s.destroy(); ok(false); });
+              });
+              (async () => {
+                for (const a of alvos) {
+                  const [h, p] = a.split(':');
+                  while (!(await tenta(h, p))) { console.log('esperando ' + a); await new Promise((r) => setTimeout(r, 2000)); }
+                  console.log(a + ' ok');
+                }
+              })();
+      containers:
+        - name: backend
+          image: lojaarenacastelao-backend:latest
+          imagePullPolicy: Never # imagem carregada no cluster com "kind load docker-image"
+          # ConfigMap (padrões) primeiro; o Secret (.env) sobrescreve as chaves repetidas
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app-secrets }
+          env:
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - { name: MINIO_ACCESS_KEY, value: $(MINIO_ROOT_USER) }
+            - { name: MINIO_SECRET_KEY, value: $(MINIO_ROOT_PASSWORD) }
+          ports: [{ containerPort: 3000 }]
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 10
+          # Liveness só confere se o processo aceita conexão: um banco fora do ar não deve matar a API
+          livenessProbe:
+            tcpSocket: { port: 3000 }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: backend, namespace: arena }
+spec:
+  type: ClusterIP
+  selector: { app: backend }
+  ports: [{ port: 3000 }]
+---
+# ---------------- Worker (consome as filas do RabbitMQ) ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: worker, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      # Espera as dependências aceitarem conexão (o papel do depends_on do Compose), em vez de a API
+      # cair e reiniciar em CrashLoopBackOff. Usa a própria imagem do backend: nada extra para baixar.
+      initContainers:
+        - name: espera-dependencias
+          image: lojaarenacastelao-backend:latest
+          imagePullPolicy: Never
+          command: ["node", "-e"]
+          args:
+            - |
+              const net = require('node:net');
+              const alvos = 'postgres:5432 rabbitmq:5672 minio:9000'.split(' ');
+              const tenta = (h, p) => new Promise((ok) => {
+                const s = net.connect({ host: h, port: +p, timeout: 2000 }, () => { s.destroy(); ok(true); });
+                s.on('error', () => ok(false)); s.on('timeout', () => { s.destroy(); ok(false); });
+              });
+              (async () => {
+                for (const a of alvos) {
+                  const [h, p] = a.split(':');
+                  while (!(await tenta(h, p))) { console.log('esperando ' + a); await new Promise((r) => setTimeout(r, 2000)); }
+                  console.log(a + ' ok');
+                }
+              })();
+      containers:
+        - name: worker
+          image: lojaarenacastelao-backend:latest # mesma imagem da API, outro comando
+          imagePullPolicy: Never
+          command: ["node", "worker.js"]
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app-secrets }
+          env:
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - { name: MINIO_ACCESS_KEY, value: $(MINIO_ROOT_USER) }
+            - { name: MINIO_SECRET_KEY, value: $(MINIO_ROOT_PASSWORD) }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+# ---------------- Frontend (nginx) ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: frontend, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: frontend } }
+  template:
+    metadata: { labels: { app: frontend } }
+    spec:
+      containers:
+        - name: frontend
+          image: lojaarenacastelao-frontend:latest
+          imagePullPolicy: Never
+          env:
+            - { name: MINIO_BUCKET, valueFrom: { secretKeyRef: { name: app-secrets, key: MINIO_BUCKET } } }
+          ports: [{ containerPort: 80 }]
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+---
+# Único ponto de entrada externo: NodePort 30080 (no kind, mapeado para localhost:30080)
+apiVersion: v1
+kind: Service
+metadata: { name: frontend, namespace: arena }
+spec:
+  type: NodePort
+  selector: { app: frontend }
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080

@@ -25,6 +25,15 @@ const dynamodb = rawClient
 
 const isConfigured = () => !!dynamodb;
 
+// Resultado da última operação no DynamoDB (null = nenhuma ainda). Usado pelo /health,
+// para mostrar a auditoria como indisponível quando as gravações falham (ex.: credenciais vencidas).
+let lastOk = null;
+const isHealthy = () => isConfigured() && lastOk !== false;
+
+// Erros de assinatura da AWS trazem a requisição assinada inteira na mensagem, incluindo o
+// x-amz-security-token. Logamos só o nome do erro e o começo da primeira linha.
+const safeError = (err) => `${err.name || 'Error'}: ${String(err.message || '').split('\n')[0].slice(0, 160)}`;
+
 // Cria a tabela (e o índice by-time) se ainda não existir. Idempotente; tenta de novo enquanto o DynamoDB sobe.
 async function ensureTable({ attempts = 15, delayMs = 2000 } = {}) {
   if (!rawClient) return;
@@ -52,13 +61,16 @@ async function ensureTable({ attempts = 15, delayMs = 2000 } = {}) {
         }));
         await waitUntilTableExists({ client: rawClient, maxWaitTime: 60 }, { TableName: TABLE });
         console.log(`[DynamoDB] Tabela "${TABLE}" criada (índice ${AUDIT_INDEX}).`);
+        lastOk = true;
         return;
       }
       console.log(`[DynamoDB] Tabela "${TABLE}" pronta${ENDPOINT ? ` (${ENDPOINT})` : ''}.`);
+      lastOk = true;
       return;
     } catch (err) {
       lastError = err;
-      console.warn(`[DynamoDB] Tentativa ${i}/${attempts} falhou: ${err.message}`);
+      lastOk = false;
+      console.warn(`[DynamoDB] Tentativa ${i}/${attempts} falhou: ${safeError(err)}`);
       await new Promise((r) => setTimeout(r, delayMs));
     }
   }
@@ -84,8 +96,10 @@ async function logCrudAction(action, resource, payload) {
   if (dynamodb) {
     try {
       await dynamodb.send(new PutCommand({ TableName: TABLE, Item: logEntry }));
+      lastOk = true;
     } catch (error) {
-      console.warn('[DynamoDB] Erro ao salvar log de auditoria:', error.message);
+      lastOk = false;
+      console.warn('[DynamoDB] Erro ao salvar log de auditoria:', safeError(error));
     }
   }
 
@@ -106,7 +120,7 @@ async function listAuditLogs(limit = 100) {
     }));
     return result.Items || [];
   } catch (err) {
-    console.warn('[DynamoDB] Query no índice falhou, usando Scan ordenado:', err.message);
+    console.warn('[DynamoDB] Query no índice falhou, usando Scan ordenado:', safeError(err));
   }
 
   const items = [];
@@ -120,4 +134,4 @@ async function listAuditLogs(limit = 100) {
   return items.slice(0, limit);
 }
 
-module.exports = { isConfigured, ensureTable, logCrudAction, listAuditLogs, localAuditLogs };
+module.exports = { isConfigured, isHealthy, safeError, ensureTable, logCrudAction, listAuditLogs, localAuditLogs };

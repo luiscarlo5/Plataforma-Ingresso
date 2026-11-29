@@ -1,0 +1,47 @@
+# Bancos e serviços de apoio do DOCKER COMPOSE: o cluster usa os mesmos dados da porta 8080.
+# Cada Service tem o mesmo nome do Compose (postgres, redis...), então a aplicação não muda nada:
+# o ExternalName só aponta o nome para o container do Compose (lojaarenacastelao-<serviço>-1).
+# Pré-requisitos: o compose no ar e o nó do kind ligado à rede dele (k8s/banco-compose/conectar-ao-compose.sh).
+# Pare a aplicação do Compose (docker compose stop backend worker frontend): senão os dois workers disputam as filas.
+# Uso: kubectl apply -f k8s/base -f k8s/banco-compose
+# Para trocar de/para k8s/banco-proprio, apague o namespace antes (um Service não muda de ExternalName para ClusterIP).
+---
+# postgres: porta 5432 (PostgreSQL)
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: arena }
+spec:
+  type: ExternalName
+  externalName: lojaarenacastelao-postgres-1
+---
+# redis: porta 6379 (cache)
+apiVersion: v1
+kind: Service
+metadata: { name: redis, namespace: arena }
+spec:
+  type: ExternalName
+  externalName: lojaarenacastelao-redis-1
+---
+# rabbitmq: porta 5672 (filas)
+apiVersion: v1
+kind: Service
+metadata: { name: rabbitmq, namespace: arena }
+spec:
+  type: ExternalName
+  externalName: lojaarenacastelao-rabbitmq-1
+---
+# minio: porta 9000 (arquivos)
+apiVersion: v1
+kind: Service
+metadata: { name: minio, namespace: arena }
+spec:
+  type: ExternalName
+  externalName: lojaarenacastelao-minio-1
+---
+# dynamodb: porta 8000 (DynamoDB Local; sem uso se o .env apontar para a AWS)
+apiVersion: v1
+kind: Service
+metadata: { name: dynamodb, namespace: arena }
+spec:
+  type: ExternalName
+  externalName: lojaarenacastelao-dynamodb-1

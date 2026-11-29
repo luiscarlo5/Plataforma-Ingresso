@@ -1,6 +1,7 @@
 // CONTROLLER de sistema: healthcheck (usado pelo Compose e pelo painel admin) e carga de CPU para testes.
 const os = require('node:os');
 const { Worker } = require('node:worker_threads');
+const AuditLog = require('../audit/audit.model');
 
 // GET /health - usado pelo healthcheck do Compose e pelo painel admin
 function health(req, res) {
@@ -15,7 +16,8 @@ function health(req, res) {
     services: {
       postgres: !!(process.env.DATABASE_URL || process.env.DB_HOST),
       redis: !!(process.env.REDIS_HOST || process.env.REDIS_URL),
-      dynamodb: !!process.env.DYNAMODB_TABLE_NAME,
+      // DynamoDB: falha em silêncio (a auditoria nunca derruba a operação), então mostramos o resultado real da última operação
+      dynamodb: AuditLog.isHealthy(),
       minio: !!process.env.MINIO_ENDPOINT,
       rabbitmq: !!process.env.RABBITMQ_URL
     }

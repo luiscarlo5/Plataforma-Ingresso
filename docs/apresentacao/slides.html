@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Loja Arena Castelão · Trabalho 2</title>
+<!-- Apresentação do Trabalho 2. Fonte dos slides: este arquivo. PDF gerado com:
+     google-chrome --headless=new --no-pdf-header-footer --print-to-pdf=docs/apresentacao/Loja_Arena_Castelao_Trabalho_2.pdf docs/apresentacao/slides.html -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: 1456px 819px; margin: 0; }
+  :root {
+    --ink: #0f172a; --muted: #64748b; --soft: #475569; --line: #e2e8f0; --bg: #f5f7fb;
+    --navy: #0f1a2e; --orange: #ea6a12; --orange-soft: #fb923c; --green: #15803d; --blue: #2563eb;
+    --mono: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #cbd5e1; }
+  body { font-family: Inter, "DejaVu Sans", sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1456px; height: 819px; position: relative; overflow: hidden; background: var(--bg); padding: 62px 84px 0; page-break-after: always; break-after: page; }
+  @media screen { .slide { margin: 24px auto; box-shadow: 0 10px 30px rgba(0,0,0,.15); } }
+  .kicker { font-family: var(--mono); font-weight: 700; font-size: 16px; letter-spacing: .18em; color: var(--orange); text-transform: uppercase; }
+  h1 { font-size: 44px; font-weight: 800; letter-spacing: -.02em; margin: 8px 0 34px; line-height: 1.1; }
+  .foot { position: absolute; left: 84px; right: 84px; bottom: 30px; border-top: 1px solid var(--line); padding-top: 12px; display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+  code, .mono { font-family: var(--mono); font-size: .92em; }
+  .chip { font-family: var(--mono); background: #eef2f7; border-radius: 5px; padding: 1px 7px; font-size: .88em; }
+  /* tabelas */
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line); font-size: 19px; }
+  th { background: var(--navy); color: #fff; text-align: left; font-weight: 600; padding: 13px 18px; }
+  td { padding: 11px 18px; border-top: 1px solid var(--line); }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .arrow { color: var(--orange); text-align: center; width: 40px; }
+  .note { margin-top: 26px; font-size: 20px; color: var(--muted); }
+  .note b { color: var(--ink); }
+  /* capa e fim */
+  .dark { background: var(--navy); color: #fff; padding: 150px 100px 0; }
+  .dark::before { content: ""; position: absolute; right: -160px; top: -140px; width: 700px; height: 700px; background: radial-gradient(circle, rgba(234,106,18,.45), rgba(234,106,18,0) 65%); }
+  .dark .kicker { color: var(--orange-soft); }
+  .cover-title { font-size: 92px; font-weight: 800; letter-spacing: -.03em; margin: 18px 0 20px; }
+  .cover-sub { font-size: 29px; color: #cbd5e1; max-width: 1000px; line-height: 1.4; }
+  .tags { display: flex; gap: 10px; margin-top: 34px; flex-wrap: wrap; }
+  .tag { font-family: var(--mono); font-weight: 700; font-size: 18px; border: 1px solid #334155; border-radius: 6px; padding: 8px 14px; color: #e2e8f0; }
+  .tag.hl { border-color: var(--orange-soft); color: var(--orange-soft); }
+  .team { margin-top: 80px; font-size: 21px; line-height: 1.7; color: #cbd5e1; }
+  .team b { color: #fff; }
+  .ph { background: #fcd34d; color: var(--ink); font-weight: 700; padding: 1px 8px; border-radius: 4px; }
+  /* prints */
+  .shots { display: grid; gap: 36px; }
+  .shots.two { grid-template-columns: 1fr 1fr; }
+  .shots.three { grid-template-columns: 1fr 1fr 1fr; gap: 28px; }
+  .shot img { width: 100%; display: block; border-radius: 10px; border: 1px solid #1e293b; box-shadow: 0 6px 18px rgba(15,23,42,.18); }
+  .shot .cap { margin-top: 16px; font-size: 20px; line-height: 1.45; color: var(--soft); }
+  .shot .cap b { color: var(--ink); }
+  .frame { border-radius: 10px; overflow: hidden; border: 1px solid #1e293b; box-shadow: 0 6px 18px rgba(15,23,42,.18); background: #0b1220; }
+  .frame .bar { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #1e293b; color: #cbd5e1; font-size: 13px; font-family: var(--mono); }
+  .frame .bar i { width: 10px; height: 10px; border-radius: 50%; background: #475569; display: inline-block; }
+  .frame img { width: 100%; display: block; }
+  /* lado a lado: print + cards */
+  .split { display: grid; grid-template-columns: 790px 1fr; gap: 40px; }
+  .cards { display: flex; flex-direction: column; gap: 26px; }
+  .card { border-left: 5px solid var(--orange); padding: 4px 0 4px 22px; }
+  .card h3 { font-size: 27px; font-weight: 800; margin-bottom: 8px; }
+  .card p { font-size: 20px; line-height: 1.45; color: var(--soft); }
+  /* passos */
+  .steps { display: flex; flex-direction: column; gap: 16px; }
+  .step { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 22px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; font-size: 21px; }
+  .step .n { width: 44px; height: 44px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; display: grid; place-items: center; }
+  .step .n.o { background: var(--orange); }
+  .step .who { font-family: var(--mono); font-weight: 700; font-size: 14px; color: var(--soft); }
+  /* números */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; }
+  .stat b { display: block; font-size: 48px; color: var(--orange); font-weight: 800; line-height: 1.1; }
+  .stat span { font-size: 19px; color: var(--soft); }
+  .ok { color: var(--green); font-weight: 700; }
+  /* diagrama */
+  .dia { position: relative; height: 560px; }
+  .box { position: absolute; background: #fff; border: 2px solid #1e293b; border-radius: 9px; text-align: center; padding: 14px 8px; }
+  .box b { display: block; font-size: 23px; }
+  .box span { font-size: 16px; color: var(--soft); }
+  .zone { position: absolute; border: 2px dashed; border-radius: 12px; }
+  .zone > .zl { position: absolute; top: 8px; left: 16px; font-family: var(--mono); font-weight: 700; font-size: 17px; }
+  .pill { position: absolute; font-size: 13px; font-weight: 600; color: var(--blue); background: #eef4ff; border: 1px solid var(--blue); border-radius: 6px; padding: 3px 10px; }
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .side { position: absolute; font-size: 18px; line-height: 1.6; color: var(--soft); }
+  .side b { color: var(--ink); }
+  /* terminal */
+  .term { background: #0b1220; color: #e2e8f0; font-family: var(--mono); font-size: 13.2px; line-height: 1.45; border-radius: 10px; padding: 14px 18px; white-space: pre; border: 1px solid #1e293b; box-shadow: 0 6px 18px rgba(15,23,42,.18); }
+  .term .p { color: var(--orange-soft); }
+  .term .g { color: #4ade80; }
+  .term .c { color: #94a3b8; }
+  .extra td { background: #fff7ed !important; }
+  .badge { display: inline-block; font-size: 13px; font-weight: 700; color: var(--orange); border: 1px solid var(--orange); border-radius: 5px; padding: 1px 7px; margin-left: 8px; vertical-align: 2px; }
+  .cmd { display: inline-block; font-family: var(--mono); font-weight: 700; font-size: 30px; background: #070d1a; border: 1px solid #334155; border-radius: 10px; padding: 18px 30px; margin: 4px 0; }
+  .cmd .p { color: var(--orange-soft); margin-right: 14px; }
+  .links { display: flex; gap: 18px; margin-top: 30px; flex-wrap: wrap; }
+  .link { border: 1px solid #334155; border-radius: 8px; padding: 12px 18px; }
+  .link b { display: block; color: var(--orange-soft); font-size: 17px; }
+  .link span { font-family: var(--mono); font-size: 18px; color: #e2e8f0; }
+</style>
+</head>
+<body>
+
+<!-- 1 · CAPA -->
+<section class="slide dark">
+  <div class="kicker">Trabalho Prático 2 · Desenvolvimento de Software para Nuvem · UFC</div>
+  <div class="cover-title">Loja Arena Castelão</div>
+  <div class="cover-sub">Migração da loja de ingressos da AWS para containers: a aplicação inteira sobe com um único <span class="mono" style="color:#fff">docker compose up</span>, e também roda no Kubernetes.</div>
+  <div class="tags">
+    <span class="tag">PostgreSQL</span><span class="tag">MinIO</span><span class="tag">RabbitMQ</span><span class="tag">DynamoDB (AWS)</span><span class="tag">Redis</span><span class="tag">nginx</span><span class="tag hl">Docker Compose</span><span class="tag hl">Kubernetes</span>
+  </div>
+  <div class="team"><b>Equipe:</b> <span class="ph">[nomes da equipe]</span><br><b>Professores:</b> Dr. Paulo A. L. Rego e Dr. Fernando A. M. Trinta</div>
+</section>
+
+<!-- 2 · MIGRAÇÃO -->
+<section class="slide">
+  <div class="kicker">A migração</div>
+  <h1>Cada serviço gerenciado virou um container, menos o NoSQL</h1>
+  <table>
+    <tr><th>Função</th><th>Trabalho 1 · AWS</th><th></th><th>Trabalho 2 · Containers</th></tr>
+    <tr><td><b>Banco relacional</b></td><td>Amazon RDS</td><td class="arrow">→</td><td><b>PostgreSQL 16</b></td></tr>
+    <tr><td><b>Arquivos</b></td><td>Amazon S3</td><td class="arrow">→</td><td><b>MinIO</b> (API compatível com S3)</td></tr>
+    <tr><td><b>Mensageria</b></td><td>SNS + SQS</td><td class="arrow">→</td><td><b>RabbitMQ 3.13</b> (fanout + filas + DLQ)</td></tr>
+    <tr><td><b>NoSQL</b></td><td>DynamoDB</td><td class="arrow">=</td><td><b>DynamoDB da AWS</b>, mantido como pede o enunciado (DynamoDB Local só para desenvolvimento)</td></tr>
+    <tr><td><b>Cache</b></td><td>ElastiCache</td><td class="arrow">→</td><td><b>Redis 7</b></td></tr>
+    <tr><td><b>Execução</b></td><td>EC2 + ALB + Auto Scaling</td><td class="arrow">→</td><td><b>Docker Compose</b>, 8 containers · <b>Kubernetes</b> (kind) no extra</td></tr>
+  </table>
+  <p class="note">Mesma loja do Trabalho 1: tudo roda em containers gerenciados pela equipe. Só a auditoria continua num serviço da AWS, o <b>DynamoDB</b>.</p>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>2</span></div>
+</section>
+
+<!-- 3 · ARQUITETURA -->
+<section class="slide">
+  <div class="kicker">Arquitetura</div>
+  <h1>Duas redes isolam o acesso público dos dados</h1>
+  <div class="dia">
+    <div class="zone" style="left:190px;top:0;width:252px;height:190px;border-color:var(--blue);background:#eaf1fe"><span class="zl" style="color:var(--blue)">frontend-net</span></div>
+    <div class="zone" style="left:478px;top:0;width:808px;height:462px;border-color:var(--orange);background:#fff4ea"><span class="zl" style="color:#c2410c">backend-net (interna)</span></div>
+    <div class="box" style="left:6px;top:62px;width:152px;height:90px"><b>Navegador</b><span class="mono">:8080</span></div>
+    <div class="box" style="left:218px;top:62px;width:196px;height:90px;border-color:var(--blue)"><b>frontend</b><span>nginx · site + proxy</span></div>
+    <div class="box" style="left:514px;top:62px;width:198px;height:90px"><b>backend</b><span>API Express :3000</span></div>
+    <div class="box" style="left:780px;top:62px;width:198px;height:90px"><b>RabbitMQ</b><span>fanout · 3 filas · DLQs</span></div>
+    <div class="box" style="left:1046px;top:62px;width:206px;height:90px"><b>worker</b><span>PDF · e-mail · banner</span></div>
+    <div class="pill" style="left:545px;top:162px">nas duas redes</div>
+    <div class="box" style="left:514px;top:296px;width:174px;height:96px"><b>PostgreSQL</b><span>pedidos e jogos</span></div>
+    <div class="box" style="left:704px;top:296px;width:166px;height:96px"><b>Redis</b><span>cache da vitrine</span></div>
+    <div class="box" style="left:886px;top:296px;width:166px;height:96px"><b>MinIO</b><span>banners e PDFs</span></div>
+    <div class="box" style="left:1068px;top:296px;width:184px;height:96px;border-color:var(--orange)"><b>DynamoDB</b><span>auditoria · <b style="display:inline;font-size:16px;color:var(--orange)">AWS</b></span></div>
+    <div class="side" style="left:514px;top:412px;font-size:16px">Volumes nomeados mantêm os dados quando os containers são recriados. O DynamoDB é acessado na AWS (us-east-1).</div>
+    <svg class="wires" viewBox="0 0 1288 560">
+      <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+      <g stroke="#475569" stroke-width="2.5" fill="none" marker-end="url(#a)">
+        <line x1="160" y1="107" x2="214" y2="107"/>
+        <line x1="416" y1="107" x2="510" y2="107"/>
+        <line x1="714" y1="107" x2="776" y2="107"/>
+        <line x1="980" y1="107" x2="1042" y2="107"/>
+        <line x1="601" y1="250" x2="601" y2="292"/><line x1="787" y1="250" x2="787" y2="292"/>
+        <line x1="969" y1="250" x2="969" y2="292"/><line x1="1160" y1="250" x2="1160" y2="292"/>
+      </g>
+      <g stroke="#475569" stroke-width="2.5" fill="none">
+        <line x1="601" y1="190" x2="601" y2="250"/><line x1="1149" y1="154" x2="1149" y2="250"/><line x1="590" y1="250" x2="1175" y2="250"/>
+      </g>
+      <g font-family="JetBrains Mono, monospace" font-size="14" fill="#475569"><text x="436" y="98">/api</text><text x="716" y="98">publica</text><text x="982" y="98">consome</text></g>
+    </svg>
+    <div class="side" style="left:6px;top:226px;width:440px"><b>Por que duas redes?</b><br>• Só o nginx é exposto ao público (8080).<br>• Bancos, fila e storage ficam inacessíveis de fora.<br>• O backend é o único serviço nas duas redes.</div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>3</span></div>
+</section>
+
+<!-- 4 · FLUXO -->
+<section class="slide">
+  <div class="kicker">Fluxo assíncrono</div>
+  <h1>A API confirma a compra sem esperar o PDF</h1>
+  <div class="steps">
+    <div class="step"><span class="n">1</span><span><b>Reserva:</b> os ingressos saem do estoque do setor e ficam reservados por 10 minutos.</span><span class="who">API → PostgreSQL</span></div>
+    <div class="step"><span class="n">2</span><span><b>Confirmação:</b> a API grava o pedido e publica <code>PEDIDO_CONFIRMADO</code> na exchange <code>order.events</code>.</span><span class="who">API → RabbitMQ</span></div>
+    <div class="step"><span class="n o">3</span><span><b>Fanout:</b> a mesma mensagem é entregue a <code>tickets.tasks</code> e <code>notifications.tasks</code>.</span><span class="who">RabbitMQ</span></div>
+    <div class="step"><span class="n o">4</span><span><b>Worker:</b> gera o PDF com QR code assinado e grava em <code>tickets/</code>; grava o e-mail de confirmação na caixa de saída.</span><span class="who">worker → MinIO</span></div>
+    <div class="step"><span class="n">5</span><span><b>Auditoria:</b> cada etapa (ORDER, TICKET_PDF_GENERATED, EMAIL_SENT) é registrada na auditoria.</span><span class="who">→ DynamoDB (AWS)</span></div>
+  </div>
+  <p class="note">Se o worker falhar, a mensagem vai para a fila <code>*.dlq</code> em vez de se perder, e o usuário nunca fica esperando.</p>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>4</span></div>
+</section>
+
+<!-- 5 · COMPOSE -->
+<section class="slide">
+  <div class="kicker">Docker Compose</div>
+  <h1>Um comando sobe os oito serviços</h1>
+  <div style="display:grid;grid-template-columns:800px 1fr;gap:36px">
+    <div>
+      <table style="font-size:17px">
+        <tr><th>Serviço</th><th>Imagem</th><th>Rede</th><th>Porta</th><th>Health</th></tr>
+        <tr><td><b>frontend</b></td><td class="mono">build próprio</td><td>front</td><td class="mono" style="color:var(--orange);font-weight:700">8080 (pública)</td><td class="ok">healthy</td></tr>
+        <tr><td><b>backend</b></td><td class="mono">build próprio</td><td>front + back</td><td class="mono">3000</td><td class="ok">healthy</td></tr>
+        <tr><td><b>worker</b></td><td class="mono">build próprio</td><td>back</td><td>—</td><td>—</td></tr>
+        <tr><td><b>postgres</b></td><td class="mono">postgres:16-alpine</td><td>back</td><td class="mono">5432</td><td class="ok">healthy</td></tr>
+        <tr><td><b>rabbitmq</b></td><td class="mono">rabbitmq:3.13-mgmt</td><td>back</td><td class="mono">15672*</td><td class="ok">healthy</td></tr>
+        <tr><td><b>minio</b></td><td class="mono">chainguard/minio</td><td>back</td><td class="mono">9001*</td><td class="ok">healthy</td></tr>
+        <tr><td><b>redis</b></td><td class="mono">redis:7-alpine</td><td>back</td><td class="mono">6379</td><td class="ok">healthy</td></tr>
+        <tr><td><b>dynamodb</b></td><td class="mono">dynamodb-local</td><td>back</td><td class="mono">8000</td><td class="ok">healthy</td></tr>
+      </table>
+      <p style="margin-top:12px;font-size:15px;color:var(--muted);line-height:1.45">* painéis de administração publicados só em 127.0.0.1. Healthchecks e <code>depends_on</code> controlam a ordem de subida. O <code>dynamodb-local</code> é para desenvolvimento: com <code>DYNAMODB_ENDPOINT=</code> vazio no <code>.env</code>, a auditoria vai para o DynamoDB da AWS.</p>
+    </div>
+    <div>
+      <div class="stats">
+        <div class="stat"><b>8</b><span>containers</span></div><div class="stat"><b>2</b><span>redes isoladas</span></div>
+        <div class="stat"><b>5</b><span>volumes nomeados</span></div><div class="stat"><b>3</b><span>Dockerfiles</span></div>
+      </div>
+      <p style="margin:18px 0 8px;font-size:17px"><b>Evidência</b> · <code>docker compose ps</code></p>
+      <img src="../prints/01-compose-ps.png" style="width:100%;height:110px;object-fit:cover;object-position:left top;border-radius:8px;border:1px solid #1e293b">
+      <p style="margin:16px 0 8px;font-size:17px"><b>Evidência</b> · <code>curl localhost:8080/health</code> → <span class="ok mono">"status":"ok"</span></p>
+      <img src="../prints/02-health.png" style="width:100%;height:46px;object-fit:cover;object-position:left top;border-radius:8px;border:1px solid #1e293b">
+    </div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>5</span></div>
+</section>
+
+<!-- 6-9 · DEMONSTRAÇÃO -->
+<section class="slide">
+  <div class="kicker">Demonstração · 1 de 4</div>
+  <h1>A loja é servida pelo container do nginx</h1>
+  <div class="shots two">
+    <div class="shot"><img src="../prints/03-vitrine.png"><p class="cap"><b>Vitrine em localhost:8080:</b> o nginx serve o site; os jogos vêm da API, lidos do PostgreSQL com cache no Redis.</p></div>
+    <div class="shot"><img src="../prints/05-cadastro.png"><p class="cap"><b>Cadastro do torcedor:</b> a senha é salva como hash e o usuário é gravado no PostgreSQL antes da compra.</p></div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>6</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Demonstração · 2 de 4</div>
+  <h1>Escolher o setor e reservar os ingressos</h1>
+  <div class="shots two">
+    <div class="shot"><img src="../prints/06-escolha-setor.png"><p class="cap"><b>Mapa do estádio:</b> cada setor tem preço e estoque próprios, lidos do PostgreSQL.</p></div>
+    <div class="shot"><img src="../prints/07-revisao-reserva.png"><p class="cap"><b>Revisão:</b> os ingressos ficam reservados por 10 minutos e saem do estoque até a confirmação.</p></div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>7</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Demonstração · 3 de 4</div>
+  <h1>Confirmar a compra e receber o ingresso em PDF</h1>
+  <div class="shots two">
+    <div class="shot"><img src="../prints/08-compra-confirmada.png"><p class="cap"><b>Compra confirmada:</b> a API grava o pedido e publica <code>PEDIDO_CONFIRMADO</code> no RabbitMQ sem esperar o PDF.</p></div>
+    <div class="shot"><img src="../prints/09-ingresso-pdf.png"><p class="cap"><b>Ingresso em PDF:</b> o worker gera o QR code assinado e salva no MinIO; a API só entrega o arquivo com token válido.</p></div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>8</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Demonstração · 4 de 4</div>
+  <h1>Uma segunda compra, agora no Camarote</h1>
+  <div class="shots two">
+    <div class="shot"><img src="../prints/10-camarote-estoque.png"><p class="cap"><b>Estoque por setor:</b> o Camarote mostra “Últimos 3” e limita a compra ao que resta, em tempo real.</p></div>
+    <div class="shot"><img src="../prints/11-compra-camarote-confirmada.png"><p class="cap"><b>E-mail de confirmação:</b> o worker consome <code>notifications.tasks</code> e grava a mensagem na caixa de saída.</p></div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>9</span></div>
+</section>
+
+<!-- 10 · POSTGRES -->
+<section class="slide">
+  <div class="kicker">PostgreSQL · substitui o RDS</div>
+  <h1>Os pedidos ficam persistidos no banco do container</h1>
+  <div class="shots two">
+    <div class="shot"><img src="../prints/04-postgres-beekeeper.png"><p class="cap"><b>Beekeeper Studio:</b> conectado ao PostgreSQL do container, um <code>JOIN</code> entre <code>orders</code> e <code>events</code> lista os pedidos gravados.</p></div>
+    <div class="shot"><img src="../prints/17-admin-pedidos.png"><p class="cap"><b>Painel admin, aba Pedidos:</b> a API lê a mesma tabela <code>orders</code>, incluindo as duas compras da demonstração.</p></div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>10</span></div>
+</section>
+
+<!-- 11 · RABBITMQ -->
+<section class="slide">
+  <div class="kicker">RabbitMQ · substitui SNS e SQS</div>
+  <h1>A API publica, o worker consome</h1>
+  <div class="split">
+    <div class="shot"><img src="../prints/12-rabbitmq.png"><p class="cap"><b>Painel do RabbitMQ (:15672):</b> 6 filas, 3 consumidores (o worker) e o pico de publicações durante as compras.</p></div>
+    <div class="cards">
+      <div class="card"><h3>Fanout</h3><p>A exchange <span class="chip">order.events</span> entrega cada pedido às filas <span class="chip">tickets.tasks</span> e <span class="chip">notifications.tasks</span>.</p></div>
+      <div class="card"><h3>banner.tasks</h3><p>Terceira fila: processamento das imagens enviadas no painel admin.</p></div>
+      <div class="card"><h3>DLQ</h3><p>Mensagens rejeitadas vão para as filas <span class="chip">*.dlq</span> em vez de se perder.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>11</span></div>
+</section>
+
+<!-- 12 · MINIO -->
+<section class="slide">
+  <div class="kicker">MinIO · substitui o S3</div>
+  <h1>Um bucket com um prefixo público e um privado</h1>
+  <div class="shots three">
+    <div class="shot"><img src="../prints/13-minio-bucket.png"><p class="cap"><b>stadium-files:</b> a API cria o bucket na inicialização, com <code>banners/</code> público e <code>tickets/</code> privado.</p></div>
+    <div class="shot"><img src="../prints/14-minio-tickets.png"><p class="cap"><b>tickets/:</b> um PDF por pedido, gravado pelo worker logo após cada compra.</p></div>
+    <div class="shot"><img src="../prints/15-minio-banner.png"><p class="cap"><b>banners/processed/:</b> miniatura gerada pelo worker (sharp) a partir do banner enviado.</p></div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>12</span></div>
+</section>
+
+<!-- 13 · DYNAMODB -->
+<section class="slide">
+  <div class="kicker">DynamoDB · NoSQL mantido na AWS</div>
+  <h1>Cada ação fica registrada na auditoria</h1>
+  <div class="split">
+    <div class="shot"><img src="../prints/18-admin-auditoria.png"><p class="cap"><b>Auditoria no painel admin:</b> READ, CREATE, ORDER, TICKET_PDF_GENERATED e EMAIL_SENT, cada um com horário.</p></div>
+    <div class="cards">
+      <div class="card"><h3>Gravar</h3><p>API e worker registram cada ação como um item na tabela <span class="chip">stadium-audit-logs</span>.</p></div>
+      <div class="card"><h3>Consultar: índice by-time</h3><p>Índice global (<span class="chip">pk</span> + <span class="chip">timestamp</span>) que lista os registros mais recentes em ordem.</p></div>
+      <div class="card"><h3>Na AWS</h3><p>Como pede o enunciado, a auditoria usa o <b>DynamoDB da AWS</b> (us-east-1). O DynamoDB Local em container serve só para desenvolvimento, e a troca é feita pelo <span class="chip">.env</span>.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>13</span></div>
+</section>
+
+<!-- 14 · ADMIN -->
+<section class="slide">
+  <div class="kicker">Painel administrativo</div>
+  <h1>O CRUD de jogos dispara o processamento do banner</h1>
+  <div class="split">
+    <div class="shot"><img src="../prints/16-admin-jogos.png"><p class="cap"><b>Jogos cadastrados:</b> o status <span class="ok">completed</span> mostra que o worker já processou o banner de cada jogo.</p></div>
+    <div class="cards">
+      <div class="card"><h3>1 · Upload</h3><p>A API salva o original no MinIO, publica em <span class="chip">banner.tasks</span> e responde na hora.</p></div>
+      <div class="card"><h3>2 · Worker</h3><p>Consome a tarefa e redimensiona a imagem com <span class="chip">sharp</span>.</p></div>
+      <div class="card"><h3>3 · Entrega</h3><p>Original e miniatura ficam em <span class="chip">banners/</span>, servidos pelo nginx em <span class="chip">/files/banners/</span>.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>14</span></div>
+</section>
+
+<!-- 15 · KUBERNETES: ARQUITETURA -->
+<section class="slide">
+  <div class="kicker">Kubernetes · pontuação extra</div>
+  <h1>A mesma aplicação no cluster, com um só ponto de entrada</h1>
+  <div class="dia" style="height:540px">
+    <div class="zone" style="left:0;top:0;width:900px;height:510px;border-color:#326ce5;background:#eef3fd"><span class="zl" style="color:#326ce5">cluster kind · namespace arena</span></div>
+    <div class="box" style="left:28px;top:70px;width:180px;height:92px"><b>Navegador</b><span class="mono">localhost:30080</span></div>
+    <div class="box" style="left:270px;top:70px;width:190px;height:92px;border-color:var(--orange)"><b>frontend</b><span>Service <b style="display:inline;font-size:16px;color:var(--orange)">NodePort</b> 30080</span></div>
+    <div class="box" style="left:520px;top:70px;width:170px;height:92px"><b>backend</b><span>ClusterIP :3000</span></div>
+    <div class="box" style="left:722px;top:70px;width:152px;height:92px"><b>worker</b><span>sem Service</span></div>
+    <div class="box" style="left:28px;top:300px;width:160px;height:96px"><b>postgres</b><span>ClusterIP · PVC</span></div>
+    <div class="box" style="left:204px;top:300px;width:150px;height:96px"><b>redis</b><span>ClusterIP</span></div>
+    <div class="box" style="left:370px;top:300px;width:160px;height:96px"><b>rabbitmq</b><span>ClusterIP</span></div>
+    <div class="box" style="left:546px;top:300px;width:150px;height:96px"><b>minio</b><span>ClusterIP · PVC</span></div>
+    <div class="box" style="left:712px;top:300px;width:162px;height:96px;border-color:var(--orange)"><b>DynamoDB</b><span>na <b style="display:inline;font-size:16px;color:var(--orange)">AWS</b></span></div>
+    <div class="side" style="left:28px;top:420px;width:850px;font-size:16px">Um <b>Deployment</b> por serviço. Os Services têm os mesmos nomes do Compose (<code>postgres</code>, <code>rabbitmq</code>...), então a imagem e o nginx não mudam nada.</div>
+    <svg class="wires" viewBox="0 0 1288 540">
+      <defs><marker id="b" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+      <g stroke="#475569" stroke-width="2.5" fill="none" marker-end="url(#b)">
+        <line x1="210" y1="116" x2="266" y2="116"/><line x1="462" y1="116" x2="516" y2="116"/>
+        <line x1="108" y1="240" x2="108" y2="296"/><line x1="279" y1="240" x2="279" y2="296"/><line x1="450" y1="240" x2="450" y2="296"/>
+        <line x1="621" y1="240" x2="621" y2="296"/><line x1="793" y1="240" x2="793" y2="296"/>
+      </g>
+      <g stroke="#475569" stroke-width="2.5" fill="none"><line x1="605" y1="164" x2="605" y2="240"/><line x1="798" y1="164" x2="798" y2="240"/><line x1="96" y1="240" x2="810" y2="240"/></g>
+    </svg>
+    <div class="cards" style="position:absolute;left:940px;top:0;width:350px;gap:18px">
+      <div class="card"><h3 style="font-size:22px">Secret</h3><p style="font-size:17px"><span class="chip">app-secrets</span> gerado do <span class="chip">.env</span> (fora do Git) por <span class="chip">criar-secret.sh</span>. Nenhum YAML tem senha.</p></div>
+      <div class="card"><h3 style="font-size:22px">ConfigMap</h3><p style="font-size:17px">Endpoints, região e tabela, que não são segredo.</p></div>
+      <div class="card"><h3 style="font-size:22px">initContainers</h3><p style="font-size:17px">Fazem o papel do <span class="chip">depends_on</span>: a API só sobe depois que os bancos aceitam conexão.</p></div>
+      <div class="card"><h3 style="font-size:22px">Probes e PVC</h3><p style="font-size:17px">Readiness e liveness, limites de CPU e memória, e volumes no Postgres e no MinIO.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>15</span></div>
+</section>
+
+<!-- 16 · KUBERNETES: EVIDÊNCIA -->
+<section class="slide">
+  <div class="kicker">Kubernetes · evidência</div>
+  <h1>Oito Deployments prontos e a loja no NodePort</h1>
+  <div style="display:grid;grid-template-columns:640px 1fr;gap:32px">
+<div class="term"><span class="p">$</span> kubectl -n arena get deploy
+NAME       READY   UP-TO-DATE   AVAILABLE
+backend    <span class="g">1/1</span>     1            1
+dynamodb   <span class="g">1/1</span>     1            1
+frontend   <span class="g">1/1</span>     1            1
+minio      <span class="g">1/1</span>     1            1
+postgres   <span class="g">1/1</span>     1            1
+rabbitmq   <span class="g">1/1</span>     1            1
+redis      <span class="g">1/1</span>     1            1
+worker     <span class="g">1/1</span>     1            1
+
+<span class="p">$</span> kubectl -n arena get svc
+NAME       TYPE        PORT(S)
+backend    ClusterIP   3000/TCP
+frontend   <span class="p">NodePort</span>    80:<span class="p">30080</span>/TCP
+minio      ClusterIP   9000/TCP,9001/TCP
+postgres   ClusterIP   5432/TCP
+rabbitmq   ClusterIP   5672/TCP,15672/TCP
+redis      ClusterIP   6379/TCP
+
+<span class="p">$</span> kubectl -n arena get pvc,secret
+persistentvolumeclaim/miniodata   <span class="g">Bound</span>   1Gi
+persistentvolumeclaim/pgdata      <span class="g">Bound</span>   1Gi
+secret/app-secrets   Opaque   16
+
+<span class="p">$</span> kubectl -n arena logs deploy/backend -c espera-dependencias
+<span class="c">esperando rabbitmq:5672</span>
+rabbitmq:5672 <span class="g">ok</span>
+minio:9000 <span class="g">ok</span></div>
+    <div class="shot">
+      <div class="frame"><div class="bar"><i></i><i></i><i></i>&nbsp; localhost:30080</div><img src="../prints/19-k8s-vitrine.png"></div>
+      <p class="cap"><b>A loja servida pelo cluster:</b> o NodePort 30080 entrega o nginx, que repassa a API para o Service ClusterIP do backend. Uma compra feita aqui gera o PDF e o e-mail no worker do cluster.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>16</span></div>
+</section>
+
+<!-- 17 · REQUISITOS -->
+<section class="slide">
+  <div class="kicker">Requisitos da atividade</div>
+  <h1>Cada requisito atendido, com a sua evidência</h1>
+  <table style="font-size:19px">
+    <tr><th style="width:50px"></th><th>Requisito</th><th style="text-align:center">Pontos</th><th>Evidência</th><th style="text-align:center">Slide</th></tr>
+    <tr><td class="ok">✓</td><td>PostgreSQL em container, conectado e persistindo</td><td style="text-align:center">1,5</td><td>Beekeeper Studio e aba Pedidos</td><td style="text-align:center">10</td></tr>
+    <tr><td class="ok">✓</td><td>MinIO com upload e download de arquivos</td><td style="text-align:center">1,5</td><td><code>banners/</code> e <code>tickets/</code> no bucket</td><td style="text-align:center">12</td></tr>
+    <tr><td class="ok">✓</td><td>RabbitMQ produzindo e consumindo mensagens</td><td style="text-align:center">1,5</td><td>6 filas e 3 consumidores</td><td style="text-align:center">11</td></tr>
+    <tr><td class="ok">✓</td><td>Banco NoSQL da AWS para gravar e consultar</td><td style="text-align:center">1,0</td><td>Auditoria no DynamoDB</td><td style="text-align:center">13</td></tr>
+    <tr><td class="ok">✓</td><td>Dockerfiles do backend, worker e frontend</td><td style="text-align:center">1,5</td><td>Imagens no <code>docker compose ps</code></td><td style="text-align:center">5</td></tr>
+    <tr><td class="ok">✓</td><td>Compose: um comando, redes e dependências</td><td style="text-align:center">1,5</td><td>8 serviços, 2 redes, healthchecks</td><td style="text-align:center">3, 5</td></tr>
+    <tr><td class="ok">✓</td><td>README com instruções e prints</td><td style="text-align:center">1,5</td><td>Repositório no GitHub</td><td style="text-align:center">18</td></tr>
+    <tr class="extra"><td class="ok">✓</td><td>Kubernetes: Deployments, NodePort e ClusterIP, Secrets <span class="badge">EXTRA</span></td><td style="text-align:center">+1,0</td><td><code>kubectl get deploy,svc</code> e loja na 30080</td><td style="text-align:center">15, 16</td></tr>
+    <tr><td></td><td><b>Total</b></td><td style="text-align:center"><b>10,0 + 1,0</b></td><td></td><td></td></tr>
+  </table>
+  <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>17</span></div>
+</section>
+
+<!-- 18 · FIM -->
+<section class="slide dark" style="padding-top:120px">
+  <div class="kicker">Como rodar</div>
+  <div class="cover-title" style="font-size:80px;margin:14px 0 26px">Obrigado!</div>
+  <div class="cmd"><span class="p">$</span>docker compose up --build -d</div>
+  <div class="links">
+    <div class="link"><b>Loja</b><span>localhost:8080</span></div>
+    <div class="link"><b>Admin</b><span>localhost:8080/admin</span></div>
+    <div class="link"><b>RabbitMQ</b><span>localhost:15672</span></div>
+    <div class="link"><b>MinIO</b><span>localhost:9001</span></div>
+    <div class="link" style="border-color:var(--orange-soft)"><b>Kubernetes</b><span>localhost:30080</span></div>
+  </div>
+  <p style="margin-top:30px;font-size:21px;color:#cbd5e1">Kubernetes: <span class="mono" style="color:#fff">./k8s/criar-secret.sh &amp;&amp; kubectl apply -f k8s/base -f k8s/banco-proprio</span></p>
+  <p style="margin-top:12px;font-size:21px;color:#cbd5e1">Código e README: <span class="mono" style="color:#fff">github.com/luiscarlo5/Plataforma-Ingresso</span></p>
+  <p style="margin-top:8px;font-size:19px;color:#94a3b8">Perguntas?</p>
+</section>
+
+</body>
+</html>

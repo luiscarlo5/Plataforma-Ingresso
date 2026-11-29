@@ -1,6 +1,10 @@
 # Trabalho 2 - implantação com Docker Compose.
 # Uso: cp .env.example .env && docker compose up --build -d   (acesse http://localhost:8080)
 
+# Nome fixo do projeto: os containers se chamam lojaarenacastelao-<serviço>-1 em qualquer pasta
+# (o Kubernetes em modo banco-compose aponta para esses nomes).
+name: lojaarenacastelao
+
 x-backend-env: &backend-env
   DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
   REDIS_URL: redis://redis:6379

@@ -68,7 +68,7 @@ flowchart LR
 | **Dockerfiles** | backend, worker e frontend | `backend/Dockerfile` (multi-stage, usuário não-root) é usado pela API **e** pelo worker; `frontend/Dockerfile` (nginx). |
 | **Docker Compose** | `docker-compose.yml` | 8 serviços, 2 redes (`backend-net`, `frontend-net`), volumes nomeados, `depends_on` com `condition: service_healthy` e `restart: unless-stopped`. |
 | **Cache** | Redis em container | Listagem de jogos e estoque (`events:list`), invalidado a cada compra. |
-| **Kubernetes** (extra) | `k8s/app.yaml` + kind | Um Deployment por serviço; Services **ClusterIP** para tudo e **NodePort** (30080) só no frontend; senhas num **Secret** criado a partir do `.env` (fora do Git) e configurações num **ConfigMap**. Veja [Kubernetes](#kubernetes-pontuação-extra). |
+| **Kubernetes** (extra) | `k8s/` + kind | Um Deployment por serviço (aplicação e bancos), Services **ClusterIP** internos e **NodePort** (30080) só no frontend, senhas num **Secret** gerado do `.env` (fora do Git), configurações num **ConfigMap**, `initContainers` no lugar do `depends_on`, probes, limites de recursos e PVC no PostgreSQL e no MinIO. Veja [Kubernetes](#kubernetes-pontuação-extra). |
 
 ---
 
@@ -94,7 +94,7 @@ flowchart LR
 │           ├── users/       # Cadastro e login de clientes: model, controller, routes, password
 │           ├── auth/        # Login do administrador
 │           ├── audit/       # Auditoria no DynamoDB: model, controller, routes
-│           └── system/      # /health (healthcheck) e /stress (carga de CPU)
+│           └── system/      # /health (healthcheck; o DynamoDB aparece com o resultado real da última operação) e /stress (carga de CPU)
 ├── frontend/
 │   ├── index.html           # Vitrine, login e checkout
 │   ├── meus-ingressos.html / .js # Tela "Meus ingressos": pedidos do usuário logado
@@ -106,6 +106,7 @@ flowchart LR
 ├── loadtest/
 │   ├── k6-elasticidade.js   # Teste de carga com k6 (relatório HTML)
 │   └── README.md            # Como rodar o k6 contra o Compose
+├── k8s/                     # Kubernetes (kind): manifests e scripts (veja a seção Kubernetes)
 ├── docker-compose.yml       # Stack completa do Trabalho 2 (8 serviços)
 ├── docker-compose.dev.yml   # Override: publica as portas dos serviços em 127.0.0.1 (dev/testes)
 ├── .env.example             # Variáveis do Compose (senhas, bucket, DynamoDB)
@@ -298,43 +299,108 @@ Capturas da execução com `docker compose up`, todas em [`docs/prints/`](docs/p
 
 ## Kubernetes (pontuação extra)
 
-Os mesmos serviços do Compose rodam num cluster local [kind](https://kind.sigs.k8s.io/) (Kubernetes dentro do Docker), usando os manifests de [`k8s/`](k8s/):
+A mesma aplicação roda num cluster local [kind](https://kind.sigs.k8s.io/) (Kubernetes dentro do Docker), com os manifests de [`k8s/`](k8s/). A aplicação fica em `k8s/base`, e os bancos vêm de **uma** de duas pastas:
 
-- **Deployments**: `postgres`, `redis`, `rabbitmq`, `minio`, `dynamodb`, `backend`, `worker` e `frontend` (namespace `arena`).
-- **Services**: `ClusterIP` para todos (só são alcançáveis dentro do cluster) e `NodePort` 30080 para o `frontend`, o único ponto de entrada.
-- **Secret** `app-secrets`: criado com `kubectl` a partir do `.env`, que não vai para o Git. Os manifests só o referenciam (`secretKeyRef`/`envFrom`), sem nenhuma senha escrita neles. As URLs de conexão (`DATABASE_URL`, `RABBITMQ_URL`) são montadas no pod com `$(VAR)`.
-- **ConfigMap** `app-config`: as configurações que não são segredo (endpoints, região, tabela do DynamoDB).
+| Modo | Pastas aplicadas | Dados |
+| :--- | :--- | :--- |
+| **Banco do Compose** (padrão) | `k8s/base` + `k8s/banco-compose` | os **mesmos** da porta 8080: o cluster roda só a API, o worker e o frontend e usa os bancos do Compose. Uma conta criada numa porta entra na outra. |
+| Banco próprio | `k8s/base` + `k8s/banco-proprio` | PostgreSQL, Redis, RabbitMQ, MinIO e DynamoDB Local **dentro do cluster**, com dados separados. O cluster não depende do Compose (veja [abaixo](#modo-banco-próprio)). |
+
+```text
+k8s/
+├── kind-config.yaml          # cluster de 1 nó; expõe o NodePort 30080 em localhost:30080
+├── criar-secret.sh           # cria/atualiza o Secret app-secrets a partir do .env
+├── base/aplicacao.yaml       # Namespace, ConfigMap, backend, worker e frontend (+ Services)
+├── banco-proprio/bancos.yaml # postgres e minio (com PVC), redis, rabbitmq, dynamodb (+ Services ClusterIP)
+└── banco-compose/            # Services ExternalName para os containers do Compose + script de rede
+```
+
+### Como foi feito
+
+- **Deployments:** `backend`, `worker` e `frontend`, no namespace `arena`. No banco próprio também `postgres`, `redis`, `rabbitmq`, `minio` e `dynamodb`.
+- **Banco do Compose:** em `k8s/banco-compose`, `postgres`, `redis`, `rabbitmq`, `minio` e `dynamodb` são Services `ExternalName` que apontam para os containers do Compose (`lojaarenacastelao-<serviço>-1`). O nó do kind é ligado à rede `backend-net` do Compose pelo `conectar-ao-compose.sh`.
+- **Services:**
+  - `NodePort` 30080 para o `frontend`, o único ponto de entrada externo.
+  - `ClusterIP` para o `backend` (e para os bancos, no modo banco próprio), alcançáveis só dentro do cluster.
+  - Os Services têm os **mesmos nomes** dos serviços do Compose (`postgres`, `rabbitmq`...), então a imagem e o nginx funcionam sem nenhuma mudança.
+- **Secret `app-secrets`:**
+  - Criado pelo `k8s/criar-secret.sh` a partir do `.env`, que não vai para o Git. Nenhum manifest tem senha escrita. Os bancos recebem só as chaves de que precisam (`secretKeyRef`), e a API e o worker recebem o `.env` inteiro (`envFrom`).
+  - O script lê o `.env` com as **mesmas regras do Compose**: ignora comentários, inclusive no fim da linha, e tira aspas. Com `kubectl create secret --from-env-file` direto, um `CHAVE=valor  # nota` virava parte do valor. Foi o que quebrou as gravações no DynamoDB da AWS: o `AWS_SESSION_TOKEN` tinha um comentário no fim.
+  - Pode ser rodado de novo (`apply`) sempre que o `.env` mudar.
+- **ConfigMap `app-config`:** as configurações que não são segredo (endpoints, região, tabela). São só padrões: no `envFrom`, o Secret vem depois e sobrescreve as chaves repetidas, como no Compose. Por exemplo, `DYNAMODB_ENDPOINT=` vazio no `.env` manda a auditoria para o DynamoDB da AWS.
+- **URLs de conexão** (`DATABASE_URL`, `RABBITMQ_URL`): montadas no pod com `$(VAR)` a partir das chaves do Secret.
+- **Ordem de inicialização:** o `depends_on` do Compose não existe no Kubernetes. A API e o worker têm um `initContainer` (`espera-dependencias`, a própria imagem do backend) que espera Postgres, Redis, RabbitMQ e MinIO aceitarem conexão. Assim os pods não ficam em `CrashLoopBackOff` enquanto os bancos sobem.
+- **Probes:**
+  - `readinessProbe` em todos: o Service só manda tráfego para pod pronto.
+  - `livenessProbe` na API (porta TCP) e no nginx: reinicia o container se o processo travar. A liveness da API não usa o `/health`, para um banco fora do ar não matar a API.
+- **Recursos:** `requests`/`limits` de CPU e memória na API, no worker e no frontend.
+- **Persistência:**
+  - PostgreSQL e MinIO usam PVC (`pgdata`, `miniodata`), então registros e arquivos sobrevivem juntos quando o pod reinicia. Os dois são Deployments de 1 réplica com `strategy: Recreate`. Com várias réplicas, o certo seria StatefulSet.
+  - Redis e RabbitMQ (cache e filas) e o DynamoDB Local são efêmeros.
+  - O `/data` (caixa de saída de e-mails) é um `emptyDir` por pod.
+
+### Executar
 
 ```bash
 # 0. Pré-requisitos: Docker, kubectl e kind (https://kind.sigs.k8s.io/docs/user/quick-start/#installation)
-# 1. Gerar as imagens (as mesmas do Compose)
-docker compose build
+# 1. Subir o Compose (os bancos ficam nele) e gerar as imagens
+docker compose up --build -d
 
-# 2. Criar o cluster e carregar as imagens nele
+# 2. Criar o cluster, carregar as imagens (imagePullPolicy: Never) e ligar o nó do kind à rede do Compose
 kind create cluster --config k8s/kind-config.yaml
 kind load docker-image lojaarenacastelao-backend:latest lojaarenacastelao-frontend:latest --name arena
+./k8s/banco-compose/conectar-ao-compose.sh
 
-# 3. Namespace, Secret (a partir do .env) e o resto da aplicação
-kubectl create namespace arena
-kubectl -n arena create secret generic app-secrets --from-env-file=.env
-kubectl apply -f k8s/app.yaml
+# 3. Secret (a partir do .env) e a aplicação usando os bancos do Compose
+./k8s/criar-secret.sh
+kubectl apply -f k8s/base -f k8s/banco-compose
 
-# 4. Acompanhar até todos ficarem Running/Ready (1 a 2 minutos)
-kubectl -n arena get pods -w
+# 4. Esperar tudo ficar pronto (cerca de 1 minuto)
+kubectl -n arena wait --for=condition=Available deploy --all --timeout=300s
 ```
 
-Acesse **http://localhost:30080** (loja) e **http://localhost:30080/admin**.
+Acesse **http://localhost:30080** (loja) e **http://localhost:30080/admin**. Os dados são os mesmos de http://localhost:8080. As duas portas podem ficar no ar juntas: os workers do Compose e do cluster consomem as mesmas filas do RabbitMQ, que entrega cada mensagem a um só deles, então nenhum pedido é processado duas vezes.
+
+### Verificar e demonstrar
 
 ```bash
-kubectl -n arena get deploy,svc,configmap,secret   # Deployments e Services (NodePort/ClusterIP)
-kubectl -n arena logs deploy/backend               # conexão com Postgres, Redis, RabbitMQ, MinIO e DynamoDB
-kubectl -n arena logs deploy/worker -f             # consumo das filas (banner, PDF, e-mail)
-kubectl -n arena port-forward svc/rabbitmq 15672   # painel do RabbitMQ em http://localhost:15672
-kubectl -n arena port-forward svc/minio 9001       # console do MinIO em http://localhost:9001
-kind delete cluster --name arena                   # apagar tudo
+kubectl -n arena get deploy,svc,configmap,secret       # Deployments, Services (NodePort/ClusterIP/ExternalName), ConfigMap e Secret
+kubectl -n arena get pods                              # todos Running 1/1, 0 restarts
+kubectl -n arena logs deploy/backend -c espera-dependencias   # initContainer esperando os bancos
+kubectl -n arena logs deploy/backend                   # conexão com Postgres, Redis, RabbitMQ, MinIO e DynamoDB
+kubectl -n arena logs deploy/worker -f                 # compre um ingresso: o worker gera o PDF e o e-mail
+curl -s localhost:30080/health                         # estado dos serviços pelo NodePort
+kubectl -n arena get secret app-secrets -o jsonpath='{.data}' | head -c 80   # o Secret guarda os valores em base64
+kubectl -n arena scale deploy/backend --replicas=3     # mais réplicas da API atrás do mesmo Service
 ```
 
-Por padrão o cluster usa o pod `dynamodb` (DynamoDB Local). Para usar o DynamoDB da AWS, troque `DYNAMODB_ENDPOINT` para `""` no ConfigMap, coloque as credenciais do Academy no `.env`, recrie o Secret (`kubectl -n arena delete secret app-secrets` e o comando do passo 3) e rode `kubectl apply -f k8s/app.yaml && kubectl -n arena rollout restart deployment`.
+### Atualizar e apagar
+
+```bash
+# mudou o .env: atualizar o Secret e reiniciar os pods (variáveis de ambiente só são lidas na criação do pod)
+./k8s/criar-secret.sh && kubectl -n arena rollout restart deployment
+
+# mudou o código: rebuild, recarregar no kind e reiniciar (a tag :latest não muda, então o restart é obrigatório)
+docker compose build && kind load docker-image lojaarenacastelao-backend:latest lojaarenacastelao-frontend:latest --name arena
+kubectl -n arena rollout restart deployment
+
+kubectl delete namespace arena        # apagar a aplicação do cluster (no banco do Compose, os dados continuam no Compose)
+kind delete cluster --name arena      # apagar o cluster inteiro
+```
+
+### Modo banco próprio
+
+Neste modo, o cluster sobe os próprios PostgreSQL, Redis, RabbitMQ, MinIO e DynamoDB Local, com PVC no PostgreSQL e no MinIO. Os dados ficam separados dos da porta 8080, e não é preciso o Compose nem o `conectar-ao-compose.sh`.
+
+```bash
+./k8s/criar-secret.sh
+kubectl apply -f k8s/base -f k8s/banco-proprio
+kubectl -n arena port-forward svc/rabbitmq 15672   # painel do RabbitMQ em http://localhost:15672
+kubectl -n arena port-forward svc/minio 9001       # console do MinIO em http://localhost:9001
+```
+
+- **Trocar de modo:** apague o namespace antes (`kubectl delete namespace arena`). Um Service não muda de `ExternalName` para `ClusterIP` com `apply`. No banco próprio, isso também apaga os dados do cluster.
+- **Rede do Compose (banco do Compose):** depois de um `docker compose down`, a rede é recriada. Rode `./k8s/banco-compose/conectar-ao-compose.sh` de novo e depois `kubectl -n arena rollout restart deployment`.
 
 ---
 
