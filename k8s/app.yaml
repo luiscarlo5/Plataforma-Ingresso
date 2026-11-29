@@ -1,0 +1,302 @@
+# Trabalho 2 (extra): a mesma aplicação do docker-compose.yml no Kubernetes.
+# Segredos NÃO ficam aqui: o Secret "app-secrets" é criado a partir do .env (veja k8s/README.md).
+# Services: só o frontend é NodePort (30080); todo o resto é ClusterIP (acessível só dentro do cluster).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arena
+---
+# Configuração não sensível
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: arena
+data:
+  REDIS_URL: redis://redis:6379
+  MINIO_ENDPOINT: http://minio:9000
+  DYNAMODB_TABLE_NAME: stadium-audit-logs
+  # DynamoDB Local (pod "dynamodb"). Para usar o DynamoDB da AWS, deixe vazio ("") e ponha as chaves do Academy no .env
+  DYNAMODB_ENDPOINT: http://dynamodb:8000
+  AWS_REGION: us-east-1
+  DATA_DIR: /data
+  SERVE_FRONTEND: "false"
+  APP_PUBLIC_URL: http://localhost:30080
+---
+# ---------------- PostgreSQL ----------------
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pgdata
+  namespace: arena
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: arena
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: app-secrets, key: POSTGRES_USER } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: app-secrets, key: POSTGRES_PASSWORD } } }
+            - { name: POSTGRES_DB, valueFrom: { secretKeyRef: { name: app-secrets, key: POSTGRES_DB } } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: pgdata }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: arena }
+spec:
+  type: ClusterIP
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]
+---
+# ---------------- Redis ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: redis, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata: { labels: { app: redis } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports: [{ containerPort: 6379 }]
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata: { name: redis, namespace: arena }
+spec:
+  type: ClusterIP
+  selector: { app: redis }
+  ports: [{ port: 6379 }]
+---
+# ---------------- RabbitMQ ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: rabbitmq, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: rabbitmq } }
+  template:
+    metadata: { labels: { app: rabbitmq } }
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-management-alpine
+          env:
+            - { name: RABBITMQ_DEFAULT_USER, valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } } }
+            - { name: RABBITMQ_DEFAULT_PASS, valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASSWORD } } }
+          ports: [{ containerPort: 5672 }, { containerPort: 15672 }]
+          readinessProbe:
+            exec: { command: ["rabbitmq-diagnostics", "-q", "ping"] }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata: { name: rabbitmq, namespace: arena }
+spec:
+  type: ClusterIP
+  selector: { app: rabbitmq }
+  ports:
+    - { name: amqp, port: 5672 }
+    - { name: management, port: 15672 }
+---
+# ---------------- MinIO ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: minio, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: minio } }
+  template:
+    metadata: { labels: { app: minio } }
+    spec:
+      containers:
+        - name: minio
+          image: chainguard/minio:latest
+          args: ["server", "/data", "--console-address", ":9001"]
+          env:
+            - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: app-secrets, key: MINIO_ROOT_USER } } }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: app-secrets, key: MINIO_ROOT_PASSWORD } } }
+          ports: [{ containerPort: 9000 }, { containerPort: 9001 }]
+          readinessProbe:
+            httpGet: { path: /minio/health/live, port: 9000 }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: minio, namespace: arena }
+spec:
+  type: ClusterIP
+  selector: { app: minio }
+  ports:
+    - { name: api, port: 9000 }
+    - { name: console, port: 9001 }
+---
+# ---------------- DynamoDB Local ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: dynamodb, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: dynamodb } }
+  template:
+    metadata: { labels: { app: dynamodb } }
+    spec:
+      containers:
+        - name: dynamodb
+          image: amazon/dynamodb-local:latest
+          args: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
+          ports: [{ containerPort: 8000 }]
+          readinessProbe:
+            tcpSocket: { port: 8000 }
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dynamodb, namespace: arena }
+spec:
+  type: ClusterIP
+  selector: { app: dynamodb }
+  ports: [{ port: 8000 }]
+---
+# ---------------- Backend (API) ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: backend, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: backend } }
+  template:
+    metadata: { labels: { app: backend } }
+    spec:
+      containers:
+        - name: backend
+          image: lojaarenacastelao-backend:latest
+          imagePullPolicy: Never # imagem carregada no cluster com "kind load docker-image"
+          # Segredos (.env) primeiro; o ConfigMap e as URLs abaixo sobrescrevem chaves repetidas
+          envFrom:
+            - secretRef: { name: app-secrets }
+            - configMapRef: { name: app-config }
+          env:
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - { name: MINIO_ACCESS_KEY, value: $(MINIO_ROOT_USER) }
+            - { name: MINIO_SECRET_KEY, value: $(MINIO_ROOT_PASSWORD) }
+            - { name: DYNAMODB_ENDPOINT, valueFrom: { configMapKeyRef: { name: app-config, key: DYNAMODB_ENDPOINT } } }
+          ports: [{ containerPort: 3000 }]
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 10
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: backend, namespace: arena }
+spec:
+  type: ClusterIP
+  selector: { app: backend }
+  ports: [{ port: 3000 }]
+---
+# ---------------- Worker (consome as filas do RabbitMQ) ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: worker, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      containers:
+        - name: worker
+          image: lojaarenacastelao-backend:latest # mesma imagem da API, outro comando
+          imagePullPolicy: Never
+          command: ["node", "worker.js"]
+          envFrom:
+            - secretRef: { name: app-secrets }
+            - configMapRef: { name: app-config }
+          env:
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - { name: MINIO_ACCESS_KEY, value: $(MINIO_ROOT_USER) }
+            - { name: MINIO_SECRET_KEY, value: $(MINIO_ROOT_PASSWORD) }
+            - { name: DYNAMODB_ENDPOINT, valueFrom: { configMapKeyRef: { name: app-config, key: DYNAMODB_ENDPOINT } } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+# ---------------- Frontend (nginx) ----------------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: frontend, namespace: arena }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: frontend } }
+  template:
+    metadata: { labels: { app: frontend } }
+    spec:
+      containers:
+        - name: frontend
+          image: lojaarenacastelao-frontend:latest
+          imagePullPolicy: Never
+          env:
+            - { name: MINIO_BUCKET, valueFrom: { secretKeyRef: { name: app-secrets, key: MINIO_BUCKET } } }
+          ports: [{ containerPort: 80 }]
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 10
+---
+# Único ponto de entrada externo: NodePort 30080 (no kind, mapeado para localhost:30080)
+apiVersion: v1
+kind: Service
+metadata: { name: frontend, namespace: arena }
+spec:
+  type: NodePort
+  selector: { app: frontend }
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080

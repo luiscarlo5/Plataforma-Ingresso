@@ -7,7 +7,7 @@ Trabalho Prático 2 da disciplina **Desenvolvimento de Software para Nuvem (UFC)
 
 ---
 
-## 🎯 Visão Geral
+## Visão Geral
 
 Plataforma para venda de ingressos de jogos de futebol com controle atômico de estoque, cache em memória, processamento assíncrono (banners, PDF e e-mail) e auditoria em banco NoSQL, tudo subindo com **um único comando**.
 
@@ -22,24 +22,24 @@ Plataforma para venda de ingressos de jogos de futebol com controle atômico de 
 
 ---
 
-## 🏛️ Arquitetura (Trabalho 2)
+## Arquitetura (Trabalho 2)
 
 ```mermaid
 flowchart LR
-    User["🌐 Navegador"] -->|":8080"| Nginx
+    User["Navegador"] -->|":8080"| Nginx
 
     subgraph FN ["frontend-net"]
-        Nginx["🟩 frontend\n(nginx)"]
+        Nginx["frontend\n(nginx)"]
     end
 
     subgraph BN ["backend-net"]
-        Backend["🟦 backend\n(API Express)"]
-        Worker["🟦 worker\n(node worker.js)"]
-        PG[("🐘 PostgreSQL\npedidos, eventos, usuários")]
-        Redis[("⚡ Redis\ncache")]
-        RMQ{{"🐰 RabbitMQ\nfanout + 3 filas + DLQs"}}
-        MinIO[("🪣 MinIO\nbanners e PDFs")]
-        Dyn[("📝 DynamoDB\nauditoria NoSQL")]
+        Backend["backend\n(API Express)"]
+        Worker["worker\n(node worker.js)"]
+        PG[("PostgreSQL\npedidos, eventos, usuários")]
+        Redis[("Redis\ncache")]
+        RMQ{{"RabbitMQ\nfanout + 3 filas + DLQs"}}
+        MinIO[("MinIO\nbanners e PDFs")]
+        Dyn[("DynamoDB\nauditoria NoSQL")]
     end
 
     Nginx -->|"/events /orders /auth ..."| Backend
@@ -57,7 +57,7 @@ flowchart LR
 
 **Fluxo de uma compra:** o navegador chama o nginx, que repassa a API; a API grava o pedido no PostgreSQL (UPDATE atômico do estoque), registra a ação no DynamoDB, invalida o cache no Redis e publica `PEDIDO_CONFIRMADO` no exchange fanout `order.events` do RabbitMQ. A mesma mensagem chega às filas `tickets.tasks` e `notifications.tasks`; o worker gera o PDF com QR code (salva em `tickets/` no MinIO, privado) e grava o e-mail. A API responde sem esperar nada disso.
 
-## 📋 Conformidade com os Requisitos (Trabalho 2)
+## Conformidade com os Requisitos (Trabalho 2)
 
 | Requisito | Tecnologia | Como foi implementado |
 | :--- | :--- | :--- |
@@ -68,10 +68,11 @@ flowchart LR
 | **Dockerfiles** | backend, worker e frontend | `backend/Dockerfile` (multi-stage, usuário não-root) é usado pela API **e** pelo worker; `frontend/Dockerfile` (nginx). |
 | **Docker Compose** | `docker-compose.yml` | 8 serviços, 2 redes (`backend-net`, `frontend-net`), volumes nomeados, `depends_on` com `condition: service_healthy` e `restart: unless-stopped`. |
 | **Cache** | Redis em container | Listagem de jogos e estoque (`events:list`), invalidado a cada compra. |
+| **Kubernetes** (extra) | `k8s/app.yaml` + kind | Um Deployment por serviço; Services **ClusterIP** para tudo e **NodePort** (30080) só no frontend; senhas num **Secret** criado a partir do `.env` (fora do Git) e configurações num **ConfigMap**. Veja [Kubernetes](#kubernetes-pontuação-extra). |
 
 ---
 
-## 📂 Estrutura do Repositório
+## Estrutura do Repositório
 
 ```text
 ├── backend/
@@ -126,7 +127,7 @@ Para criar um novo CRUD, crie a pasta do módulo e registre suas rotas em `src/a
 
 ---
 
-## 🗄️ Modelo de dados (PostgreSQL)
+## Modelo de dados (PostgreSQL)
 
 O esquema fica em [backend/schema.sql](backend/schema.sql) e é aplicado pela API a cada inicialização (idempotente, com trava para várias réplicas subirem juntas).
 
@@ -193,7 +194,7 @@ erDiagram
 ---
 
 
-## 🐳 Executar com Docker Compose
+## Executar com Docker Compose
 
 Sobe tudo com um único comando: **PostgreSQL**, **RabbitMQ**, **MinIO** e **DynamoDB Local** (substituem RDS, SNS/SQS, S3 e o DynamoDB gerenciado), mais Redis, backend (API), worker e frontend (nginx).
 Pré-requisitos: Docker e Docker Compose v2.
@@ -251,7 +252,7 @@ DynamoDBDocumentClient.from(new DynamoDBClient({region:'us-east-1',endpoint:proc
 
 ---
 
-## 📸 Evidências de funcionamento
+## Evidências de funcionamento
 
 Capturas da execução com `docker compose up`, todas em [`docs/prints/`](docs/prints/). E-mails e o token de download foram desfocados.
 
@@ -295,7 +296,49 @@ Capturas da execução com `docker compose up`, todas em [`docs/prints/`](docs/p
 
 ---
 
-## 💻 Como Executar Localmente (sem containers para a aplicação)
+## Kubernetes (pontuação extra)
+
+Os mesmos serviços do Compose rodam num cluster local [kind](https://kind.sigs.k8s.io/) (Kubernetes dentro do Docker), usando os manifests de [`k8s/`](k8s/):
+
+- **Deployments**: `postgres`, `redis`, `rabbitmq`, `minio`, `dynamodb`, `backend`, `worker` e `frontend` (namespace `arena`).
+- **Services**: `ClusterIP` para todos (só são alcançáveis dentro do cluster) e `NodePort` 30080 para o `frontend`, o único ponto de entrada.
+- **Secret** `app-secrets`: criado com `kubectl` a partir do `.env`, que não vai para o Git. Os manifests só o referenciam (`secretKeyRef`/`envFrom`), sem nenhuma senha escrita neles. As URLs de conexão (`DATABASE_URL`, `RABBITMQ_URL`) são montadas no pod com `$(VAR)`.
+- **ConfigMap** `app-config`: as configurações que não são segredo (endpoints, região, tabela do DynamoDB).
+
+```bash
+# 0. Pré-requisitos: Docker, kubectl e kind (https://kind.sigs.k8s.io/docs/user/quick-start/#installation)
+# 1. Gerar as imagens (as mesmas do Compose)
+docker compose build
+
+# 2. Criar o cluster e carregar as imagens nele
+kind create cluster --config k8s/kind-config.yaml
+kind load docker-image lojaarenacastelao-backend:latest lojaarenacastelao-frontend:latest --name arena
+
+# 3. Namespace, Secret (a partir do .env) e o resto da aplicação
+kubectl create namespace arena
+kubectl -n arena create secret generic app-secrets --from-env-file=.env
+kubectl apply -f k8s/app.yaml
+
+# 4. Acompanhar até todos ficarem Running/Ready (1 a 2 minutos)
+kubectl -n arena get pods -w
+```
+
+Acesse **http://localhost:30080** (loja) e **http://localhost:30080/admin**.
+
+```bash
+kubectl -n arena get deploy,svc,configmap,secret   # Deployments e Services (NodePort/ClusterIP)
+kubectl -n arena logs deploy/backend               # conexão com Postgres, Redis, RabbitMQ, MinIO e DynamoDB
+kubectl -n arena logs deploy/worker -f             # consumo das filas (banner, PDF, e-mail)
+kubectl -n arena port-forward svc/rabbitmq 15672   # painel do RabbitMQ em http://localhost:15672
+kubectl -n arena port-forward svc/minio 9001       # console do MinIO em http://localhost:9001
+kind delete cluster --name arena                   # apagar tudo
+```
+
+Por padrão o cluster usa o pod `dynamodb` (DynamoDB Local). Para usar o DynamoDB da AWS, troque `DYNAMODB_ENDPOINT` para `""` no ConfigMap, coloque as credenciais do Academy no `.env`, recrie o Secret (`kubectl -n arena delete secret app-secrets` e o comando do passo 3) e rode `kubectl apply -f k8s/app.yaml && kubectl -n arena rollout restart deployment`.
+
+---
+
+## Como Executar Localmente (sem containers para a aplicação)
 
 ### 1. Subir os serviços de apoio
 O **PostgreSQL, o RabbitMQ e o MinIO são obrigatórios**: sem `DATABASE_URL`, `RABBITMQ_URL` e `MINIO_*` a API e o worker recusam subir (não existe mais modo em arquivo). O DynamoDB e o Redis são opcionais (sem `DYNAMODB_TABLE_NAME` a auditoria fica só em memória).
@@ -327,7 +370,7 @@ npm test
 ```
 *Executa 20 testes: rotas da API, healthcheck, autenticação, validações, upload só de imagens, compras concorrentes por setor (nunca vende acima do estoque), setores, reserva temporária (confirmação, cancelamento, expiração e limpeza pelo worker), PDF + e-mail via fan-out, "Meus ingressos" (cada usuário só vê os próprios), log de auditoria, processamento do Worker e fluxo do MinIO (banner público, PDF privado). Exigem PostgreSQL, RabbitMQ e MinIO reais (`DATABASE_URL`, `RABBITMQ_URL`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`) e rodam com `ADMIN_PASSWORD` vazio e sem `NODE_ENV=production` (a rota de admin fica aberta só nos testes). Não rode o worker do Compose ao mesmo tempo: ele consumiria as mensagens dos testes. Não use o banco de dados da stack em uso: os testes limpam as filas.*
 
-## 🔥 Teste de carga (k6)
+## Teste de carga (k6)
 
 Com a stack no ar, o k6 gera carga de CPU no backend (`/stress`) e confere se a vitrine continua respondendo:
 

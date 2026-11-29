@@ -1,0 +1,10 @@
+# Cluster local de 1 nó com o kind (Kubernetes dentro do Docker).
+# O NodePort 30080 do frontend é exposto no host: http://localhost:30080
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: arena
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 30080
