@@ -2,7 +2,8 @@
 # Cada Service tem o mesmo nome do Compose (postgres, redis...), então a aplicação não muda nada:
 # o ExternalName só aponta o nome para o container do Compose (lojaarenacastelao-<serviço>-1).
 # Pré-requisitos: o compose no ar e o nó do kind ligado à rede dele (k8s/banco-compose/conectar-ao-compose.sh).
-# Pare a aplicação do Compose (docker compose stop backend worker frontend): senão os dois workers disputam as filas.
+# A aplicação do Compose (porta 8080) pode continuar no ar: os workers dos dois lados consomem as mesmas filas e o
+# RabbitMQ entrega cada mensagem a um só deles, então nenhum pedido é processado duas vezes.
 # Uso: kubectl apply -f k8s/base -f k8s/banco-compose
 # Para trocar de/para k8s/banco-proprio, apague o namespace antes (um Service não muda de ExternalName para ClusterIP).
 ---

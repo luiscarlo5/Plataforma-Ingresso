@@ -1,7 +1,7 @@
 # Trabalho 2 (extra): a aplicação (API, worker e frontend) no Kubernetes.
 # Os bancos e serviços de apoio vêm de UMA destas pastas (aplique só uma):
-#   k8s/banco-proprio/  -> (padrão) sobe PostgreSQL, Redis, RabbitMQ, MinIO e DynamoDB Local dentro do cluster
-#   k8s/banco-compose/  -> usa os do docker compose (mesmos dados da porta 8080); exige o compose no ar
+#   k8s/banco-compose/  -> (padrão) usa os do docker compose (mesmos dados da porta 8080); exige o compose no ar
+#   k8s/banco-proprio/  -> sobe PostgreSQL, Redis, RabbitMQ, MinIO e DynamoDB Local dentro do cluster
 # Segredos NÃO ficam aqui: o Secret "app-secrets" é criado a partir do .env por k8s/criar-secret.sh (veja o README).
 # Services: só o frontend é NodePort (30080); o backend é ClusterIP (acessível só dentro do cluster).
 apiVersion: v1

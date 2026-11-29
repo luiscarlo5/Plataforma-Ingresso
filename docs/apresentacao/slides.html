@@ -109,7 +109,7 @@
   <div class="tags">
     <span class="tag">PostgreSQL</span><span class="tag">MinIO</span><span class="tag">RabbitMQ</span><span class="tag">DynamoDB (AWS)</span><span class="tag">Redis</span><span class="tag">nginx</span><span class="tag hl">Docker Compose</span><span class="tag hl">Kubernetes</span>
   </div>
-  <div class="team"><b>Equipe:</b> <span class="ph">[nomes da equipe]</span><br><b>Professores:</b> Dr. Paulo A. L. Rego e Dr. Fernando A. M. Trinta</div>
+  <div class="team"><b>Equipe:</b> Luis Carlos, Jeovani Alves e Cleber Rocha<br><b>Professores:</b> Dr. Paulo A. L. Rego e Dr. Fernando A. M. Trinta</div>
 </section>
 
 <!-- 2 · MIGRAÇÃO -->
@@ -327,33 +327,34 @@
 <!-- 15 · KUBERNETES: ARQUITETURA -->
 <section class="slide">
   <div class="kicker">Kubernetes · pontuação extra</div>
-  <h1>A mesma aplicação no cluster, com um só ponto de entrada</h1>
+  <h1>Aplicação no cluster, bancos no Compose</h1>
   <div class="dia" style="height:540px">
-    <div class="zone" style="left:0;top:0;width:900px;height:510px;border-color:#326ce5;background:#eef3fd"><span class="zl" style="color:#326ce5">cluster kind · namespace arena</span></div>
-    <div class="box" style="left:28px;top:70px;width:180px;height:92px"><b>Navegador</b><span class="mono">localhost:30080</span></div>
-    <div class="box" style="left:270px;top:70px;width:190px;height:92px;border-color:var(--orange)"><b>frontend</b><span>Service <b style="display:inline;font-size:16px;color:var(--orange)">NodePort</b> 30080</span></div>
-    <div class="box" style="left:520px;top:70px;width:170px;height:92px"><b>backend</b><span>ClusterIP :3000</span></div>
-    <div class="box" style="left:722px;top:70px;width:152px;height:92px"><b>worker</b><span>sem Service</span></div>
-    <div class="box" style="left:28px;top:300px;width:160px;height:96px"><b>postgres</b><span>ClusterIP · PVC</span></div>
-    <div class="box" style="left:204px;top:300px;width:150px;height:96px"><b>redis</b><span>ClusterIP</span></div>
-    <div class="box" style="left:370px;top:300px;width:160px;height:96px"><b>rabbitmq</b><span>ClusterIP</span></div>
-    <div class="box" style="left:546px;top:300px;width:150px;height:96px"><b>minio</b><span>ClusterIP · PVC</span></div>
-    <div class="box" style="left:712px;top:300px;width:162px;height:96px;border-color:var(--orange)"><b>DynamoDB</b><span>na <b style="display:inline;font-size:16px;color:var(--orange)">AWS</b></span></div>
-    <div class="side" style="left:28px;top:420px;width:850px;font-size:16px">Um <b>Deployment</b> por serviço. Os Services têm os mesmos nomes do Compose (<code>postgres</code>, <code>rabbitmq</code>...), então a imagem e o nginx não mudam nada.</div>
+    <div class="zone" style="left:0;top:0;width:900px;height:250px;border-color:#326ce5;background:#eef3fd"><span class="zl" style="color:#326ce5">cluster kind · namespace arena</span></div>
+    <div class="box" style="left:28px;top:90px;width:180px;height:92px"><b>Navegador</b><span class="mono">localhost:30080</span></div>
+    <div class="box" style="left:270px;top:90px;width:190px;height:92px;border-color:var(--orange)"><b>frontend</b><span>Service <b style="display:inline;font-size:16px;color:var(--orange)">NodePort</b> 30080</span></div>
+    <div class="box" style="left:520px;top:90px;width:170px;height:92px"><b>backend</b><span>ClusterIP :3000</span></div>
+    <div class="box" style="left:722px;top:90px;width:152px;height:92px"><b>worker</b><span>sem Service</span></div>
+    <div class="zone" style="left:0;top:300px;width:900px;height:210px;border-color:var(--orange);background:#fff4ea"><span class="zl" style="color:#c2410c;top:auto;bottom:8px">containers do docker compose (backend-net)</span></div>
+    <div class="box" style="left:24px;top:372px;width:160px;height:96px"><b>postgres</b><span>ExternalName</span></div>
+    <div class="box" style="left:200px;top:372px;width:150px;height:96px"><b>redis</b><span>ExternalName</span></div>
+    <div class="box" style="left:366px;top:372px;width:160px;height:96px"><b>rabbitmq</b><span>ExternalName</span></div>
+    <div class="box" style="left:542px;top:372px;width:150px;height:96px"><b>minio</b><span>ExternalName</span></div>
+    <div class="box" style="left:708px;top:372px;width:170px;height:96px;border-color:var(--orange)"><b>DynamoDB</b><span>na <b style="display:inline;font-size:16px;color:var(--orange)">AWS</b></span></div>
+    <div class="side" style="left:0;top:524px;width:900px;font-size:15px">Cada Service tem o nome do Compose (<code>postgres</code>, <code>rabbitmq</code>...) e aponta para o container dele: a imagem e o nginx não mudam. Mesmos dados da porta 8080.</div>
     <svg class="wires" viewBox="0 0 1288 540">
       <defs><marker id="b" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
       <g stroke="#475569" stroke-width="2.5" fill="none" marker-end="url(#b)">
-        <line x1="210" y1="116" x2="266" y2="116"/><line x1="462" y1="116" x2="516" y2="116"/>
-        <line x1="108" y1="240" x2="108" y2="296"/><line x1="279" y1="240" x2="279" y2="296"/><line x1="450" y1="240" x2="450" y2="296"/>
-        <line x1="621" y1="240" x2="621" y2="296"/><line x1="793" y1="240" x2="793" y2="296"/>
+        <line x1="210" y1="136" x2="266" y2="136"/><line x1="462" y1="136" x2="516" y2="136"/>
+        <line x1="104" y1="275" x2="104" y2="368"/><line x1="275" y1="275" x2="275" y2="368"/><line x1="446" y1="275" x2="446" y2="368"/>
+        <line x1="617" y1="275" x2="617" y2="368"/><line x1="793" y1="275" x2="793" y2="368"/>
       </g>
-      <g stroke="#475569" stroke-width="2.5" fill="none"><line x1="605" y1="164" x2="605" y2="240"/><line x1="798" y1="164" x2="798" y2="240"/><line x1="96" y1="240" x2="810" y2="240"/></g>
+      <g stroke="#475569" stroke-width="2.5" fill="none"><line x1="605" y1="184" x2="605" y2="275"/><line x1="798" y1="184" x2="798" y2="275"/><line x1="100" y1="275" x2="800" y2="275"/></g>
     </svg>
     <div class="cards" style="position:absolute;left:940px;top:0;width:350px;gap:18px">
       <div class="card"><h3 style="font-size:22px">Secret</h3><p style="font-size:17px"><span class="chip">app-secrets</span> gerado do <span class="chip">.env</span> (fora do Git) por <span class="chip">criar-secret.sh</span>. Nenhum YAML tem senha.</p></div>
       <div class="card"><h3 style="font-size:22px">ConfigMap</h3><p style="font-size:17px">Endpoints, região e tabela, que não são segredo.</p></div>
       <div class="card"><h3 style="font-size:22px">initContainers</h3><p style="font-size:17px">Fazem o papel do <span class="chip">depends_on</span>: a API só sobe depois que os bancos aceitam conexão.</p></div>
-      <div class="card"><h3 style="font-size:22px">Probes e PVC</h3><p style="font-size:17px">Readiness e liveness, limites de CPU e memória, e volumes no Postgres e no MinIO.</p></div>
+      <div class="card"><h3 style="font-size:22px">Probes e recursos</h3><p style="font-size:17px">Readiness e liveness, limites de CPU e memória. Opção <span class="chip">banco-proprio</span>: bancos dentro do cluster, com PVC.</p></div>
     </div>
   </div>
   <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>15</span></div>
@@ -362,40 +363,40 @@
 <!-- 16 · KUBERNETES: EVIDÊNCIA -->
 <section class="slide">
   <div class="kicker">Kubernetes · evidência</div>
-  <h1>Oito Deployments prontos e a loja no NodePort</h1>
+  <h1>Três Deployments prontos e a loja no NodePort</h1>
   <div style="display:grid;grid-template-columns:640px 1fr;gap:32px">
 <div class="term"><span class="p">$</span> kubectl -n arena get deploy
 NAME       READY   UP-TO-DATE   AVAILABLE
 backend    <span class="g">1/1</span>     1            1
-dynamodb   <span class="g">1/1</span>     1            1
 frontend   <span class="g">1/1</span>     1            1
-minio      <span class="g">1/1</span>     1            1
-postgres   <span class="g">1/1</span>     1            1
-rabbitmq   <span class="g">1/1</span>     1            1
-redis      <span class="g">1/1</span>     1            1
 worker     <span class="g">1/1</span>     1            1
 
 <span class="p">$</span> kubectl -n arena get svc
-NAME       TYPE        PORT(S)
-backend    ClusterIP   3000/TCP
-frontend   <span class="p">NodePort</span>    80:<span class="p">30080</span>/TCP
-minio      ClusterIP   9000/TCP,9001/TCP
-postgres   ClusterIP   5432/TCP
-rabbitmq   ClusterIP   5672/TCP,15672/TCP
-redis      ClusterIP   6379/TCP
+NAME       TYPE           EXTERNAL-NAME / PORT(S)
+backend    ClusterIP      3000/TCP
+frontend   <span class="p">NodePort</span>       80:<span class="p">30080</span>/TCP
+dynamodb   ExternalName   lojaarenacastelao-dynamodb-1
+minio      ExternalName   lojaarenacastelao-minio-1
+postgres   ExternalName   lojaarenacastelao-postgres-1
+rabbitmq   ExternalName   lojaarenacastelao-rabbitmq-1
+redis      ExternalName   lojaarenacastelao-redis-1
 
-<span class="p">$</span> kubectl -n arena get pvc,secret
-persistentvolumeclaim/miniodata   <span class="g">Bound</span>   1Gi
-persistentvolumeclaim/pgdata      <span class="g">Bound</span>   1Gi
-secret/app-secrets   Opaque   16
+<span class="p">$</span> kubectl -n arena get secret,configmap app-secrets app-config
+secret/app-secrets     Opaque   16
+configmap/app-config            10
 
 <span class="p">$</span> kubectl -n arena logs deploy/backend -c espera-dependencias
-<span class="c">esperando rabbitmq:5672</span>
+postgres:5432 <span class="g">ok</span>
+redis:6379 <span class="g">ok</span>
 rabbitmq:5672 <span class="g">ok</span>
-minio:9000 <span class="g">ok</span></div>
+minio:9000 <span class="g">ok</span>
+
+<span class="p">$</span> curl -s localhost:30080/health
+{"status":"ok", ... "postgres":true,"redis":true,
+ "dynamodb":true,"minio":true,"rabbitmq":true}</div>
     <div class="shot">
       <div class="frame"><div class="bar"><i></i><i></i><i></i>&nbsp; localhost:30080</div><img src="../prints/19-k8s-vitrine.png"></div>
-      <p class="cap"><b>A loja servida pelo cluster:</b> o NodePort 30080 entrega o nginx, que repassa a API para o Service ClusterIP do backend. Uma compra feita aqui gera o PDF e o e-mail no worker do cluster.</p>
+      <p class="cap"><b>A loja servida pelo cluster:</b> o NodePort 30080 entrega o nginx, que repassa a API ao Service ClusterIP do backend. Os dados são os da porta 8080: uma conta criada numa porta entra na outra, e o worker do cluster gera o PDF e o e-mail.</p>
     </div>
   </div>
   <div class="foot"><span>Loja Arena Castelão · Trabalho 2</span><span>16</span></div>
@@ -432,7 +433,7 @@ minio:9000 <span class="g">ok</span></div>
     <div class="link"><b>MinIO</b><span>localhost:9001</span></div>
     <div class="link" style="border-color:var(--orange-soft)"><b>Kubernetes</b><span>localhost:30080</span></div>
   </div>
-  <p style="margin-top:30px;font-size:21px;color:#cbd5e1">Kubernetes: <span class="mono" style="color:#fff">./k8s/criar-secret.sh &amp;&amp; kubectl apply -f k8s/base -f k8s/banco-proprio</span></p>
+  <p style="margin-top:30px;font-size:19px;color:#cbd5e1">Kubernetes: <span class="mono" style="color:#fff">./k8s/banco-compose/conectar-ao-compose.sh &amp;&amp; ./k8s/criar-secret.sh &amp;&amp; kubectl apply -f k8s/base -f k8s/banco-compose</span></p>
   <p style="margin-top:12px;font-size:21px;color:#cbd5e1">Código e README: <span class="mono" style="color:#fff">github.com/luiscarlo5/Plataforma-Ingresso</span></p>
   <p style="margin-top:8px;font-size:19px;color:#94a3b8">Perguntas?</p>
 </section>

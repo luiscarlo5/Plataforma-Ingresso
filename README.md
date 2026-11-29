@@ -68,7 +68,7 @@ flowchart LR
 | **Dockerfiles** | backend, worker e frontend | `backend/Dockerfile` (multi-stage, usuário não-root) é usado pela API **e** pelo worker; `frontend/Dockerfile` (nginx). |
 | **Docker Compose** | `docker-compose.yml` | 8 serviços, 2 redes (`backend-net`, `frontend-net`), volumes nomeados, `depends_on` com `condition: service_healthy` e `restart: unless-stopped`. |
 | **Cache** | Redis em container | Listagem de jogos e estoque (`events:list`), invalidado a cada compra. |
-| **Kubernetes** (extra) | `k8s/` + kind | Um Deployment por serviço (aplicação e bancos), Services **ClusterIP** internos e **NodePort** (30080) só no frontend, senhas num **Secret** gerado do `.env` (fora do Git), configurações num **ConfigMap**, `initContainers` no lugar do `depends_on`, probes, limites de recursos e PVC no PostgreSQL e no MinIO. Veja [Kubernetes](#kubernetes-pontuação-extra). |
+| **Kubernetes** (extra) | `k8s/` + kind | Deployments da API, do worker e do frontend, usando os bancos do Compose (Services **ExternalName**) ou, no modo banco próprio, bancos dentro do cluster com PVC no PostgreSQL e no MinIO. **NodePort** (30080) só no frontend e **ClusterIP** no backend, senhas num **Secret** gerado do `.env` (fora do Git), configurações num **ConfigMap**, `initContainers` no lugar do `depends_on`, probes e limites de recursos. Veja [Kubernetes](#kubernetes-pontuação-extra). |
 
 ---
 
