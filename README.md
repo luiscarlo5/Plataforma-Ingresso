@@ -107,6 +107,7 @@ flowchart LR
 │   ├── k6-elasticidade.js   # Teste de carga com k6 (relatório HTML)
 │   └── README.md            # Como rodar o k6 contra o Compose
 ├── k8s/                     # Kubernetes (kind): manifests e scripts (veja a seção Kubernetes)
+├── infra/aws/               # Publicar numa EC2 do AWS Academy (veja a seção Publicar na AWS)
 ├── docker-compose.yml       # Stack completa do Trabalho 2 (8 serviços)
 ├── docker-compose.dev.yml   # Override: publica as portas dos serviços em 127.0.0.1 (dev/testes)
 ├── .env.example             # Variáveis do Compose (senhas, bucket, DynamoDB)
@@ -241,7 +242,9 @@ Para rodar a API/testes fora do Docker, com os serviços em containers:
 O DynamoDB guarda só a **auditoria** (tipo da ação, dados manipulados e horário). Cada item tem `pk = 'AUDIT'`, para entrar no índice global `by-time` (`pk` + `timestamp`) e permitir listar os registros mais recentes em ordem (um `Scan` não garante ordem). O painel admin lê esses registros em `/audit-logs`.
 
 - **Padrão (Compose):** o container `dynamodb` (DynamoDB Local, mesma API do serviço da AWS). Não precisa de conta nem de credenciais reais; os dados persistem no volume `dynamodata`.
-- **DynamoDB real na AWS:** no `.env`, deixe `DYNAMODB_ENDPOINT=` vazio e preencha `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (e `AWS_SESSION_TOKEN` no AWS Academy, onde as credenciais expiram). A API cria a tabela `DYNAMODB_TABLE_NAME` sozinha. As credenciais ficam só no `.env`, que não vai para o repositório.
+- **DynamoDB real na AWS:** no `.env`, deixe `DYNAMODB_ENDPOINT=` vazio e defina `AWS_REGION`. A API cria a tabela `DYNAMODB_TABLE_NAME` sozinha.
+  - **Numa EC2** (veja [Publicar na AWS](#publicar-na-aws-ec2-no-aws-academy)): nenhuma chave. O SDK usa o IAM Role da instância (`LabInstanceProfile`) e renova as credenciais sozinho.
+  - **No seu PC:** preencha também `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (e `AWS_SESSION_TOKEN` no AWS Academy, onde as credenciais expiram). Elas ficam só no `.env`, que não vai para o repositório.
 
 ```bash
 # conferir a auditoria direto no DynamoDB Local
@@ -401,6 +404,54 @@ kubectl -n arena port-forward svc/minio 9001       # console do MinIO em http://
 
 - **Trocar de modo:** apague o namespace antes (`kubectl delete namespace arena`). Um Service não muda de `ExternalName` para `ClusterIP` com `apply`. No banco próprio, isso também apaga os dados do cluster.
 - **Rede do Compose (banco do Compose):** depois de um `docker compose down`, a rede é recriada. Rode `./k8s/banco-compose/conectar-ao-compose.sh` de novo e depois `kubectl -n arena rollout restart deployment`.
+
+---
+
+## Publicar na AWS (EC2 no AWS Academy)
+
+Os mesmos Compose e Kubernetes (kind) rodam numa EC2 pública, para qualquer pessoa acessar pelo navegador. A auditoria vai para o **DynamoDB real da AWS**, com as credenciais do **IAM Role** da instância (nenhuma chave no `.env`).
+
+```mermaid
+flowchart LR
+    U[Navegador] -->|:8080| C[Compose: nginx → API]
+    U -->|:30080| K[kind: Service NodePort → frontend → backend ClusterIP]
+    subgraph EC2["EC2 t3.large · Elastic IP · LabInstanceProfile"]
+      C --> B[(PostgreSQL · Redis · RabbitMQ · MinIO)]
+      K -->|ExternalName| B
+    end
+    C -->|IAM Role| D[(DynamoDB AWS)]
+    K -->|IAM Role| D
+```
+
+Scripts em [`infra/aws/`](infra/aws/):
+
+| Script | Onde roda | O que faz |
+|---|---|---|
+| `criar-ec2.sh` | terminal do Learner Lab | Security Group (22, 8080, 30080), Elastic IP e a EC2 Ubuntu 24.04 com `LabInstanceProfile`, chave `vockey`, 30 GB e IMDSv2 com hop limit 3 (para o IAM Role chegar aos containers e pods) |
+| `user-data.sh` | EC2, no 1º boot | swap de 4 GB, Docker, kind, kubectl, `git clone` em `/opt/arena` e chama o `deploy.sh` |
+| `deploy.sh` | EC2 | gera o `.env` com senhas aleatórias (só na 1ª vez), `docker compose up --build`, cria o cluster kind, carrega as imagens, cria o Secret e aplica `k8s/base` + `k8s/banco-compose` |
+| `apagar-ec2.sh` | terminal do Learner Lab | termina a instância e libera o Elastic IP e o Security Group |
+
+```bash
+# 1. No Learner Lab: Start Lab, espere o "AWS" ficar verde e use o terminal da página
+git clone https://github.com/luiscarlo5/Plataforma-Ingresso.git && cd Plataforma-Ingresso
+bash infra/aws/criar-ec2.sh            # imprime o IP e os endereços; a instalação leva ~10 min
+
+# 2. Acompanhar / administrar (AWS Details -> Download PEM)
+ssh -i labsuser.pem ubuntu@<IP> 'tail -f /var/log/cloud-init-output.log'
+ssh -i labsuser.pem ubuntu@<IP> 'grep ADMIN_PASSWORD /opt/arena/.env'
+ssh -i labsuser.pem -L 15672:localhost:15672 -L 9001:localhost:9001 ubuntu@<IP>   # consoles RabbitMQ e MinIO
+
+# 3. Publicar uma versão nova do código
+ssh -i labsuser.pem ubuntu@<IP> 'cd /opt/arena && git pull && bash infra/aws/deploy.sh'
+
+# 4. Apagar tudo (para de gastar crédito)
+bash infra/aws/apagar-ec2.sh
+```
+
+- **Acesso:** `http://<IP>:8080` (Compose), `http://<IP>:30080` (Kubernetes), `/admin` em qualquer um dos dois.
+- **Sessão do lab:** quando o cronômetro do Learner Lab zera, a instância é parada. Com `restart: unless-stopped` no Compose e o nó do kind, tudo volta quando ela liga de novo, e o Elastic IP mantém o mesmo endereço. Se algo não voltar, rode o `deploy.sh` de novo.
+- **Custo:** a t3.large custa ~US$ 0,083/h ligada; o disco (30 GB) e o Elastic IP cobram mesmo com ela parada (~US$ 6/mês somados). Para economizar: `INSTANCE_TYPE=t3.medium bash infra/aws/criar-ec2.sh` (fica mais lento no build).
 
 ---
 

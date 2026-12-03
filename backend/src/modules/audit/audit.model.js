@@ -3,8 +3,10 @@
 // permitindo listar os registros MAIS RECENTES em ordem (Scan não garante ordem).
 //
 // O mesmo código serve a dois destinos, só trocando variáveis de ambiente:
-//   - DynamoDB Local (container do docker-compose): DYNAMODB_ENDPOINT=http://dynamodb:8000 e chaves de mentira;
-//   - DynamoDB real na AWS: DYNAMODB_ENDPOINT vazio + AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY (+ AWS_SESSION_TOKEN no Academy).
+//   - DynamoDB Local (container do docker-compose): DYNAMODB_ENDPOINT=http://dynamodb:8000 (chaves de mentira, fixas aqui);
+//   - DynamoDB real na AWS: DYNAMODB_ENDPOINT vazio. As credenciais vêm da cadeia padrão do SDK: numa EC2 com
+//     IAM Role (LabInstanceProfile no AWS Academy) nenhuma chave é necessária; fora da AWS, use
+//     AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY (+ AWS_SESSION_TOKEN no Academy) no .env.
 const crypto = require('node:crypto');
 const { DynamoDBClient, DescribeTableCommand, CreateTableCommand, waitUntilTableExists } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, PutCommand, QueryCommand, ScanCommand } = require('@aws-sdk/lib-dynamodb');
@@ -16,8 +18,11 @@ const TABLE = process.env.DYNAMODB_TABLE_NAME;
 const ENDPOINT = process.env.DYNAMODB_ENDPOINT || undefined;
 
 // Cliente "cru" (usado para criar/descrever a tabela) e cliente de documentos (usado nas gravações/consultas)
+// O DynamoDB Local aceita qualquer chave; com o endpoint vazio (AWS) não passamos credenciais, e o SDK
+// procura sozinho (variáveis de ambiente, ~/.aws, IAM Role da EC2 via IMDS), renovando-as quando expiram.
+const LOCAL_CREDENTIALS = { accessKeyId: 'local', secretAccessKey: 'local' };
 const rawClient = TABLE
-  ? new DynamoDBClient({ region: AWS_REGION, ...(ENDPOINT && { endpoint: ENDPOINT }) })
+  ? new DynamoDBClient({ region: AWS_REGION, ...(ENDPOINT && { endpoint: ENDPOINT, credentials: LOCAL_CREDENTIALS }) })
   : null;
 const dynamodb = rawClient
   ? DynamoDBDocumentClient.from(rawClient, { marshallOptions: { removeUndefinedValues: true } })

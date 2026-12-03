@@ -22,8 +22,7 @@ data:
   DYNAMODB_TABLE_NAME: stadium-audit-logs
   DYNAMODB_ENDPOINT: http://dynamodb:8000
   AWS_REGION: us-east-1
-  AWS_ACCESS_KEY_ID: local
-  AWS_SECRET_ACCESS_KEY: local
+  # Sem AWS_ACCESS_KEY_ID/SECRET aqui: com DYNAMODB_ENDPOINT vazio o SDK usa o IAM Role da EC2 (ou as chaves do .env, se houver)
   DATA_DIR: /data
   SERVE_FRONTEND: "false"
   APP_PUBLIC_URL: http://localhost:30080

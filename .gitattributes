@@ -1,0 +1,2 @@
+# Scripts de shell rodam no Linux (EC2/WSL): sempre LF, mesmo com core.autocrlf=true no Windows
+*.sh text eol=lf
