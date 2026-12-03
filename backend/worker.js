@@ -1,7 +1,7 @@
 // Worker desacoplado: consome as filas do RabbitMQ e executa o trabalho pesado fora da API.
 //  - banner.tasks         -> redimensiona a imagem do jogo (sharp) e grava o thumbnail;
 //  - tickets.tasks        -> gera o PDF do ingresso com QR code e grava (privado);
-//  - notifications.tasks  -> envia o e-mail de confirmação ao cliente.
+//  - notifications.tasks  -> envia o e-mail de confirmação ao cliente (SMTP; sem credenciais, caixa de saída local).
 // As duas últimas recebem o MESMO evento PEDIDO_CONFIRMADO, publicado uma vez no exchange fanout (order.events).
 // Também devolve ao estoque as reservas de checkout vencidas.
 // Reaproveita as mesmas camadas da API (src/lib e src/modules/*/model).
@@ -205,7 +205,7 @@ async function startLoop() {
   console.log(`🗄️ PostgreSQL: ${db.isConfigured() ? 'Conectado' : 'NÃO CONFIGURADO'}`);
   console.log(`📦 MinIO: ${storage.isConfigured() ? process.env.MINIO_ENDPOINT : 'NÃO CONFIGURADO'}`);
   console.log(`📝 DynamoDB: ${audit.isConfigured() ? (process.env.DYNAMODB_ENDPOINT || 'AWS') : 'NÃO CONFIGURADO (auditoria só em memória)'}`);
-  console.log('✉️ E-mail: caixa de saída local (data/outbox)');
+  console.log(`✉️ E-mail: ${notifier.isEnabled() ? `SMTP (${process.env.SMTP_HOST || 'smtp.gmail.com'}, remetente ${process.env.SMTP_USER})` : 'caixa de saída local (data/outbox): defina SMTP_USER e SMTP_PASS para enviar de verdade'}`);
   console.log('========================================================');
 
   if (!db.isConfigured() || !queue.isConfigured() || !storage.isConfigured()) {

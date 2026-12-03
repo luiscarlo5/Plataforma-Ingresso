@@ -16,7 +16,7 @@ Plataforma para venda de ingressos de jogos de futebol com controle atômico de 
 - **Setores com preço próprio** (Arquibancada Norte e Sul, Cadeira Central, Camarote) escolhidos num **mapa clicável do estádio**.
 - **Reserva temporária de 10 minutos** no checkout: os ingressos saem do estoque ao reservar e voltam sozinhos se a compra não for confirmada (cronômetro na tela).
 - **Ingresso em PDF com QR code assinado**, gerado em segundo plano pelo worker e guardado de forma privada no MinIO (a API entrega o arquivo depois de validar o token).
-- **E-mail de confirmação** com o link do ingresso, gerado pelo worker a partir de uma fila do RabbitMQ (gravado na caixa de saída local `/data/outbox`).
+- **E-mail de confirmação** com o link do ingresso, enviado pelo worker a partir de uma fila do RabbitMQ, **por SMTP** (nodemailer; padrão Gmail com senha de app). Sem `SMTP_USER`/`SMTP_PASS` ele é gravado na caixa de saída local `/data/outbox`.
 - **Meus ingressos**: cada torcedor vê só as próprias compras e baixa os PDFs.
 - **Painel admin** (acesso apenas pelo endereço `/admin`): CRUD de jogos e setores, pedidos, auditoria (DynamoDB), status dos serviços e gerador de carga.
 
@@ -234,6 +234,8 @@ Para rodar a API/testes fora do Docker, com os serviços em containers:
 `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq minio dynamodb` (publica 5432/6379/5672/9000/8000 só em 127.0.0.1).
 
 **Filas (RabbitMQ):** a compra publica `PEDIDO_CONFIRMADO` no exchange fanout `order.events`, que entrega a mesma mensagem às filas `tickets.tasks` (PDF) e `notifications.tasks` (e-mail); `banner.tasks` redimensiona banners. Cada fila tem uma DLQ (`*.dlq`) para mensagens ilegíveis ou rejeitadas. Se o RabbitMQ cair e voltar, o worker se reinscreve sozinho.
+
+**E-mail (SMTP):** o worker envia o e-mail de confirmação com o nodemailer ([`notifier.js`](backend/src/lib/notifier.js)). Para ativar, preencha no `.env` da raiz `SMTP_USER` (seu endereço) e `SMTP_PASS` (no Gmail, uma [senha de app](https://myaccount.google.com/apppasswords), que exige verificação em duas etapas); `SMTP_HOST` (padrão `smtp.gmail.com`), `SMTP_PORT` (padrão `465`) e `SMTP_FROM` são opcionais. Depois rode `docker compose up -d` (ou `k8s/criar-secret.sh` e `kubectl -n arena rollout restart deployment` no Kubernetes). Se o SMTP recusar, o worker tenta 3 vezes e registra `EMAIL_FAILED` na auditoria. Para conferir login e enviar um teste sem subir a stack: `cd backend && node --env-file=../.env scripts/testar-smtp.js seu@email.com`.
 
 **Arquivos (MinIO):** um bucket com dois prefixos. `banners/*` (original e miniatura) tem leitura anônima e o nginx o expõe em `/files/banners/` (só `GET`). `tickets/*` (PDF do ingresso) é privado: só a API lê do MinIO e entrega o PDF depois de validar o token do dono. O código usa o `@aws-sdk/client-s3` com `endpoint` e `forcePathStyle`, porque o MinIO fala o protocolo S3.
 

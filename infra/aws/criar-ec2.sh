@@ -47,8 +47,9 @@ echo "    $SG_ID"
 echo "==> Elastic IP"
 ALLOC_ID=$(aws ec2 describe-addresses --filters "Name=tag:Name,Values=$NAME" --query 'Addresses[0].AllocationId' --output text)
 if [ "$ALLOC_ID" = "None" ]; then
-  ALLOC_ID=$(aws ec2 allocate-address --domain vpc \
-    --tag-specifications "ResourceType=elastic-ip,Tags=[{Key=Name,Value=$NAME}]" --query AllocationId --output text)
+  # Tag em comando separado: o AWS CLI v1 antigo do terminal do lab não aceita --tag-specifications aqui
+  ALLOC_ID=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text)
+  aws ec2 create-tags --resources "$ALLOC_ID" --tags "Key=Name,Value=$NAME"
 fi
 PUBLIC_IP=$(aws ec2 describe-addresses --allocation-ids "$ALLOC_ID" --query 'Addresses[0].PublicIp' --output text)
 echo "    $PUBLIC_IP"
