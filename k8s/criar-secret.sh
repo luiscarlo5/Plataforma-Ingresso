@@ -16,9 +16,12 @@ NS="${NAMESPACE:-arena}"
 
 [ -f "$ENV_FILE" ] || { echo "Arquivo $ENV_FILE não encontrado (cp .env.example .env)."; exit 1; }
 
+# Linux/macOS: python3. Windows (Git Bash): o "python3" costuma ser só o atalho da Microsoft Store, então usa "python".
+if python3 -c '' >/dev/null 2>&1; then PY=python3; else PY=python; fi
+
 # Normaliza: ignora linhas vazias e comentários, tira "export ", aspas e comentário no fim de valores sem aspas.
 normalizar() {
-  python3 - "$ENV_FILE" <<'PY'
+  "$PY" - "$ENV_FILE" <<'PY'
 import re, sys
 for line in open(sys.argv[1], encoding="utf-8"):
     line = line.strip()
