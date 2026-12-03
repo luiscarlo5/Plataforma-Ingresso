@@ -21,7 +21,14 @@ x-backend-env: &backend-env
   AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
   AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
   AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
-  DATA_DIR: /data # só o outbox de e-mails
+  DATA_DIR: /data # outbox de e-mails (usado só quando o SMTP não está configurado)
+  # E-mail por SMTP (padrão Gmail + senha de app). Sem SMTP_USER/SMTP_PASS os e-mails vão para o outbox local.
+  SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+  SMTP_PORT: ${SMTP_PORT:-465}
+  SMTP_SECURE: ${SMTP_SECURE:-}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: ${SMTP_FROM:-}
   # O site é servido pelo container frontend (nginx), não pela API
   SERVE_FRONTEND: "false"
   # Endereço do site usado nos links dos e-mails (download do PDF e "Meus ingressos")

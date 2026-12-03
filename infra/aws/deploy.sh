@@ -36,6 +36,15 @@ JWT_SECRET=$(openssl rand -hex 32)
 APP_PUBLIC_URL=http://$PUBLIC_IP:8080
 PORT=3000
 EOF
+  # E-mail por SMTP (opcional): SMTP_USER=... SMTP_PASS=... bash infra/aws/deploy.sh  (ou edite o .env depois)
+  if [ -n "${SMTP_USER:-}" ] && [ -n "${SMTP_PASS:-}" ]; then
+    printf 'SMTP_HOST=%s
+SMTP_PORT=%s
+SMTP_USER=%s
+SMTP_PASS=%s
+SMTP_FROM=%s
+' \n      "${SMTP_HOST:-smtp.gmail.com}" "${SMTP_PORT:-465}" "$SMTP_USER" "$SMTP_PASS" "${SMTP_FROM:-Arena Castelão <$SMTP_USER>}" >> .env
+  fi
   chmod 600 .env
 fi
 
